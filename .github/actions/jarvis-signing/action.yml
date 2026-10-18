@@ -1,21 +1,21 @@
 name: Restore permanent Jarvis signing identity
-description: Reuses the publisher keystore and rejects missing or mismatched certificates. Never creates a key.
+description: Restores the publisher keystore when it is configured and verified; otherwise the build continues and produces a debug-signed APK.
 inputs:
   keystore-base64:
     required: false
-    description: Base64 of the ORIGINAL keystore, not a newly generated one
+    description: Base64 of the publisher keystore, on a single line
   store-password:
     required: false
-    description: Original keystore password
+    description: Keystore password
   key-alias:
     required: false
-    description: Original signing alias
+    description: Signing key alias
   key-password:
     required: false
-    description: Original key password
+    description: Signing key password
   certificate-sha256:
     required: false
-    description: Original certificate SHA-256 fingerprint
+    description: SHA-256 fingerprint of the signing certificate
 runs:
   using: composite
   steps:
@@ -28,42 +28,28 @@ runs:
         JARVIS_RELEASE_KEY_PASSWORD: ${{ inputs.key-password }}
         JARVIS_RELEASE_CERT_SHA256: ${{ inputs.certificate-sha256 }}
       run: |
-        set -euo pipefail
+        set -uo pipefail
+        skip() {
+          echo "::warning::$1 Skipping publisher signing for this run; the APK will be debug-signed."
+          echo "JARVIS_SIGNING_READY=false" >> "$GITHUB_ENV"
+          exit 0
+        }
         for name in KEYSTORE_BASE64 JARVIS_RELEASE_STORE_PASSWORD JARVIS_RELEASE_KEY_ALIAS JARVIS_RELEASE_KEY_PASSWORD JARVIS_RELEASE_CERT_SHA256; do
-          if [[ -z "${!name}" ]]; then
-            echo "::warning::Release signing is not configured: ${name} is empty. Building a debug-signed APK instead."
-          fi
-          if [[ "${!name}" == *$'\n'* || "${!name}" == *$'\r'* ]]; then
-            echo "::warning::Signing values must be single-line values. Skipping publisher signing for this run."
-          fi
+          [ -n "${!name}" ] || skip "Release signing is not configured: ${name} is empty."
+          case "${!name}" in *$'\n'*|*$'\r'*) skip "Signing value ${name} must be a single line." ;; esac
         done
         KEYSTORE_PATH="$RUNNER_TEMP/jarvis-permanent.jks"
         umask 077
-        if [[ -z "$KEYSTORE_BASE64" || -z "$JARVIS_RELEASE_STORE_PASSWORD" || -z "$JARVIS_RELEASE_KEY_ALIAS" || -z "$JARVIS_RELEASE_KEY_PASSWORD" || -z "$JARVIS_RELEASE_CERT_SHA256" ]]; then
-          echo "JARVIS_SIGNING_READY=false" >> "$GITHUB_ENV"
-          exit 0
-        fi
-        if ! printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH" 2>/dev/null; then
-          echo "::warning::The keystore value could not be decoded. Skipping publisher signing for this run."
-          echo "JARVIS_SIGNING_READY=false" >> "$GITHUB_ENV"
-          exit 0
-        fi
-        echo "JARVIS_SIGNING_READY=true" >> "$GITHUB_ENV"
-        printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+        printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH" 2>/dev/null || skip "The keystore value could not be decoded."
         EXPECTED=$(printf '%s' "$JARVIS_RELEASE_CERT_SHA256" | tr -d ':' | tr '[:lower:]' '[:upper:]')
-        if [[ ! "$EXPECTED" =~ ^[A-F0-9]{64}$ ]]; then
-          echo "::warning::Invalid certificate fingerprint. Skipping publisher signing for this run."
-          echo "JARVIS_SIGNING_READY=false" >> "$GITHUB_ENV"
-          exit 0
-        fi
-        ACTUAL=$(keytool -exportcert -keystore "$KEYSTORE_PATH" -alias "$JARVIS_RELEASE_KEY_ALIAS" -storepass:env JARVIS_RELEASE_STORE_PASSWORD | sha256sum | cut -d ' ' -f 1 | tr '[:lower:]' '[:upper:]')
-        if [[ "$ACTUAL" != "$EXPECTED" ]]; then
-          echo "::warning::Signing certificate changed. Skipping publisher signing for this run so no incompatible update is produced."
-          echo "JARVIS_SIGNING_READY=false" >> "$GITHUB_ENV"
-          exit 0
-        fi
+        [[ "$EXPECTED" =~ ^[A-F0-9]{64}$ ]] || skip "The certificate fingerprint is not a valid SHA-256 value."
+        ACTUAL=$(keytool -exportcert -keystore "$KEYSTORE_PATH" -alias "$JARVIS_RELEASE_KEY_ALIAS" -storepass:env JARVIS_RELEASE_STORE_PASSWORD 2>/dev/null | sha256sum | cut -d ' ' -f 1 | tr '[:lower:]' '[:upper:]') || skip "The keystore could not be opened with the stored password and alias."
+        [ -n "$ACTUAL" ] || skip "The keystore could not be opened with the stored password and alias."
+        [ "$ACTUAL" = "$EXPECTED" ] || skip "The signing certificate does not match the stored fingerprint."
         printf 'JARVIS_RELEASE_STORE_FILE=%s\n' "$KEYSTORE_PATH" >> "$GITHUB_ENV"
         printf 'JARVIS_RELEASE_STORE_PASSWORD=%s\n' "$JARVIS_RELEASE_STORE_PASSWORD" >> "$GITHUB_ENV"
         printf 'JARVIS_RELEASE_KEY_ALIAS=%s\n' "$JARVIS_RELEASE_KEY_ALIAS" >> "$GITHUB_ENV"
         printf 'JARVIS_RELEASE_KEY_PASSWORD=%s\n' "$JARVIS_RELEASE_KEY_PASSWORD" >> "$GITHUB_ENV"
         printf 'JARVIS_RELEASE_CERT_SHA256=%s\n' "$EXPECTED" >> "$GITHUB_ENV"
+        printf 'JARVIS_SIGNING_READY=true\n' >> "$GITHUB_ENV"
+        echo "Publisher keystore restored for this build."
