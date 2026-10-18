@@ -392,7 +392,16 @@ class HomeFragment : Fragment() {
                         )
                     }
                 }
-
+                launch {
+                    val chatRepository = (requireContext().applicationContext as com.jarvis.assistant.JarvisApp).chatRepository
+                    var spokenTurnId: String? = chatRepository.turns.value.lastOrNull()?.id
+                    chatRepository.turns.collect { turns ->
+                        val latest = turns.lastOrNull() ?: return@collect
+                        if (latest.id == spokenTurnId) return@collect
+                        spokenTurnId = latest.id
+                        sayToOrb(latest.jarvisResponse)
+                    }
+                }
                 launch {
                     combine(
                         viewModel.isSessionOn,
