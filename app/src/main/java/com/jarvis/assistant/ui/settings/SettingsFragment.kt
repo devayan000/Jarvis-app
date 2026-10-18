@@ -150,6 +150,12 @@ class SettingsFragment : Fragment() {
             "custom" -> "Custom (${preferences.customThemeColor})"
             else -> "Light Theme"
         }
+
+        binding.tvOrbStyleSubtitle.text = "Now: " + when (preferences.orbStyle) {
+            "voice-orb" -> "Voice Orb"
+            "face-flow" -> "Face Flow 3D"
+            else -> "Speaking Orb"
+        }
     }
 
     private fun setupClickListeners() {
@@ -210,6 +216,11 @@ class SettingsFragment : Fragment() {
         // Section 3: Appearance & Security
         binding.rowAppTheme.setOnClickListener {
             ThemeSelectionBottomSheet.newInstance().show(childFragmentManager, ThemeSelectionBottomSheet.TAG)
+        }
+
+        // Orb picker with the live preview of every orb style
+        binding.rowOrbStyle.setOnClickListener {
+            startActivity(Intent(requireContext(), OrbVisualActivity::class.java))
         }
 
         binding.rowPrivacyPolicy.setOnClickListener {

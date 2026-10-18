@@ -362,7 +362,6 @@ void main(){
     statusDot.style.background = cfg.dot;
     statusDot.style.boxShadow = '0 0 10px ' + cfg.dot;
     if (typeof audioLevel === 'number' && uniforms) uniforms.u_audio.value = Math.min(audioLevel, 1);
-    if (window.__mikoSetState) window.__mikoSetState(s);
   }
 
   function renderLocalClock(){
