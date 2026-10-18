@@ -24,7 +24,7 @@ object UiCommandPlanner {
     )
 
     private val clickVerbs = listOf(
-        "tap", "click", "press", "select", "choose", "hit", "open", "chap",
+        "tap", "click", "press", "select", "choose", "hit", "chap",
         "tap koro", "tap kore", "click koro", "click kore", "press koro", "chap dao", "tap dao", "select koro", "choose koro"
     )
     private val typeVerbs = listOf(
@@ -91,7 +91,9 @@ object UiCommandPlanner {
         val verb = typeVerbs.firstOrNull { lower.contains(it) } ?: return null
         val quotedText = quoted.find(raw)?.groupValues?.get(1)?.trim()
         val payload = quotedText ?: afterVerb(raw, verb)?.let { cutAtTargetClause(it) }?.trim().orEmpty()
-        if (payload.isBlank()) return null // free-form dictation stays with the existing smart path
+        // Blank or deictic dictation ("enter this text") has no literal payload here, so it stays
+        // with the existing smart path instead of typing the words "this text".
+        if (payload.isBlank() || isDeictic(payload)) return null
         val target = fieldTarget(lower)
         val sensitive = passwordWords.any { lower.contains(it) }
         return UiCommandPlan(
@@ -159,11 +161,19 @@ object UiCommandPlanner {
 
     // --------------------------------------------------------------- clicking
 
+    private val deictic = setOf(
+        "this", "this text", "this sentence", "that", "that text", "it", "this one",
+        "eta", "ei text", "ei lekha", "the text", "the following"
+    )
+
+    private fun isDeictic(payload: String): Boolean = payload.lowercase(Locale.ROOT).trim() in deictic
+
     private fun planClicking(raw: String, lower: String): UiCommandPlan? {
-        val verb = clickVerbs.firstOrNull { lower.contains(it) } ?: return null
         val seekOnly = seekWords.firstOrNull { lower.startsWith(it) || lower.contains(it + " the ") }
-        val phrase = seekOnly?.let { afterVerb(raw, it) } ?: afterVerb(raw, verb) ?: return null
-        val cleanedPhrase = if (seekOnly != null) cutAtActionClause(phrase) else cutAtActionClause(phrase)
+        val verb = clickVerbs.firstOrNull { lower.contains(it) }
+        if (verb == null && seekOnly == null) return null
+        val phrase = seekOnly?.let { afterVerb(raw, it) } ?: afterVerb(raw, verb ?: return null) ?: return null
+        val cleanedPhrase = cutAtActionClause(phrase)
         val ordinal = ordinalOf(lower)
         val query = stripOrdinalWord(cleanLabel(cleanedPhrase))
         if (query.isBlank() && ordinal == null) return null
