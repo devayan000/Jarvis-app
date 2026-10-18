@@ -53,7 +53,8 @@ object UiCommandPlanner {
 
     private val labelNoise = setOf(
         "the", "a", "an", "button", "tab", "icon", "option", "item", "field", "link", "menu",
-        "checkbox", "toggle", "switch", "please", "now", "for", "me", "on", "at", "in", "to", "of", "my"
+        "checkbox", "toggle", "switch", "please", "now", "for", "me", "on", "at", "in", "to", "of", "my",
+        "e", "te", "ta", "er", "ke", "tay", "ekhane", "okhane"
     )
 
     fun plan(utterance: String): UiCommandPlan? {
@@ -76,6 +77,11 @@ object UiCommandPlanner {
         return planTyping(raw, lower) ?: planScrolling(raw, lower) ?: planClicking(raw, lower)
     }
 
+    /** Whole-word verb match, so "selected" is not read as the verb "select". */
+    private fun hasWord(text: String, word: String): Boolean {
+        return Regex("(^|\\s)" + Regex.escape(word) + "(\\s|$)").containsMatchIn(text)
+    }
+
     private fun matchesPhrase(lower: String, phrases: List<String>): Boolean {
         val clean = lower.trim().trimEnd('.', '!', '?', ',')
         return phrases.any { clean == it || clean == it + " please" }
@@ -88,7 +94,7 @@ object UiCommandPlanner {
     private fun planTyping(raw: String, lower: String): UiCommandPlan? {
         // "press enter" / "tap enter" is a click on the Enter key, never a text input.
         if (lower.contains("press enter") || lower.contains("tap enter") || lower.contains("enter key")) return null
-        val verb = typeVerbs.firstOrNull { lower.contains(it) } ?: return null
+        val verb = typeVerbs.firstOrNull { hasWord(lower, it) } ?: return null
         val quotedText = quoted.find(raw)?.groupValues?.get(1)?.trim()
         val payload = quotedText ?: afterVerb(raw, verb)?.let { cutAtTargetClause(it) }?.trim().orEmpty()
         // Blank or deictic dictation ("enter this text") has no literal payload here, so it stays
@@ -121,8 +127,8 @@ object UiCommandPlanner {
     // -------------------------------------------------------------- scrolling
 
     private fun planScrolling(raw: String, lower: String): UiCommandPlan? {
-        val down = scrollDownWords.any { lower.contains(it) }
-        val up = scrollUpWords.any { lower.contains(it) }
+        val down = scrollDownWords.any { hasWord(lower, it) }
+        val up = scrollUpWords.any { hasWord(lower, it) }
         if (!down && !up) return null
         val sought = seekQuery(lower)
         val ordinal = ordinalOf(lower)
@@ -170,7 +176,7 @@ object UiCommandPlanner {
 
     private fun planClicking(raw: String, lower: String): UiCommandPlan? {
         val seekOnly = seekWords.firstOrNull { lower.startsWith(it) || lower.contains(it + " the ") }
-        val verb = clickVerbs.firstOrNull { lower.contains(it) }
+        val verb = clickVerbs.firstOrNull { hasWord(lower, it) }
         if (verb == null && seekOnly == null) return null
         val phrase = seekOnly?.let { afterVerb(raw, it) } ?: afterVerb(raw, verb ?: return null) ?: return null
         val cleanedPhrase = cutAtActionClause(phrase)
