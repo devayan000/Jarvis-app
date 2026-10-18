@@ -117,7 +117,7 @@ object BuildProjectScanner {
 
         val remoteScripts = Regex("apply[ ]+from[ ]*[:=]?[ ]*" + Q + "(https?://[^" + Q + "]+)" + Q).findAll(allText).map { it.groupValues[1] }.toList()
         if (remoteScripts.isNotEmpty()) {
-            issues.add(Issue("WARNING", "The project loads " + remoteScripts.size + " Gradle script(s) from the network.", "Treat remote scripts as untrusted: review them before building, because they run with your app's permissions."))
+            issues.add(Issue("WARNING", "The project loads " + remoteScripts.size + " remote Gradle script(s) over the network.", "Treat remote scripts as untrusted: review them before building, because they run with your app's permissions."))
         }
 
         if (agpVersion != null && wrapperVersion != null) {

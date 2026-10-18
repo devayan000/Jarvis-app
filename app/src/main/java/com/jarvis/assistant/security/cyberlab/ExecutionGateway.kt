@@ -51,6 +51,7 @@ object ExecutionGateway {
         output = Regex("(?i)(password|passwd|pwd|secret|token|api[_-]?key|apikey|authorization|bearer)([ ]*[:=][ ]*)([^ ]+)")
             .replace(output) { match -> match.groupValues[1] + match.groupValues[2] + "[redacted]" }
         output = Regex("(?i)bearer[ ]+[^ ]+").replace(output, "Bearer [redacted]")
+        output = Regex("[A-Za-z0-9]+[_-][A-Za-z0-9_-]{9,}").replace(output, "[redacted]")
         output = Regex("[A-Za-z0-9+_=-]{32,}").replace(output, "[redacted]")
         output = Regex("[*]{4,}").replace(output, "[redacted]")
         return output
