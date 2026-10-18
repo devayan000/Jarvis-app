@@ -1,6 +1,7 @@
 package com.jarvis.assistant.scanner
 
 import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.widget.LinearLayout
 import android.widget.TextView

@@ -69,7 +69,7 @@ class MediaViewerActivity : Activity() {
                 typeface = Typeface.DEFAULT_BOLD
                 letterSpacing = 0.08f
                 setTextColor(0xFF070B14.toInt())
-                background = GradientDrawable().apply { setColor(0xFF22D3EE.toInt()); cornerRadius = dp(999f) }
+                background = GradientDrawable().apply { setColor(0xFF22D3EE.toInt()); cornerRadius = dp(999f).toFloat() }
                 setPadding(dp(12), dp(6), dp(12), dp(6))
                 setOnClickListener {
                     runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page))) }
@@ -103,8 +103,8 @@ class MediaViewerActivity : Activity() {
             }
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView, newProgress: Int) {
-                    progress?.progress = newProgress
-                    progress?.visibility = if (newProgress >= 100) View.GONE else View.VISIBLE
+                    progress?.setProgress(newProgress)
+                    progress?.setVisibility(if (newProgress >= 100) View.GONE else View.VISIBLE)
                 }
             }
         }
@@ -127,6 +127,8 @@ class MediaViewerActivity : Activity() {
         webView = null
         super.onDestroy()
     }
+
+        private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
     private fun dp(v: Float): Int = (v * resources.displayMetrics.density).toInt()
 }

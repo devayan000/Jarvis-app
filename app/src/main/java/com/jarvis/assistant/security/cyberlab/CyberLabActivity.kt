@@ -159,7 +159,7 @@ class CyberLabActivity : AppCompatActivity() {
         content.addView(Button(this).apply {
             text = "Gateway Audit Log"
             setOnClickListener {
-                MaterialAlertDialogBuilder(this).setTitle("Execution Gateway audit")
+                MaterialAlertDialogBuilder(this@CyberLabActivity).setTitle("Execution Gateway audit")
                     .setMessage(ExecutionGateway.auditLog().ifBlank { "No commands audited yet." })
                     .setPositiveButton("Close", null).show()
             }

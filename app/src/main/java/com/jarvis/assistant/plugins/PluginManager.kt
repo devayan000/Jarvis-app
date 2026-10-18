@@ -3,6 +3,7 @@ package com.jarvis.assistant.plugins
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -131,7 +132,7 @@ object PluginManager {
         "call_api" -> {
             val parts = cmd.action.value.split('|')
             val url = PluginCodec.render(parts[0].trim(), groups, request)
-            val body = fetchText(url) ?: error("Could not reach " + url.substringBefore('?').take(60))
+            val body = runBlocking { fetchText(url) } ?: error("Could not reach " + url.substringBefore('?').take(60))
             if (parts.size > 1 && parts[1].trim().isNotBlank()) {
                 extractField(body, parts[1].trim()).ifBlank { body.take(500) }
             } else body.take(500)
@@ -151,7 +152,7 @@ object PluginManager {
         }
         "terminal" -> {
             val command = PluginCodec.render(cmd.action.value, groups, request)
-            val result = com.jarvis.assistant.terminal.TerminalManager.runSuspend(command)
+            val result = com.jarvis.assistant.terminal.runBlocking { TerminalManager.runSuspend(command) }
             (if (result.exitCode == 0) "OK " else "Failed ") + result.output.take(800)
         }
         else -> ""

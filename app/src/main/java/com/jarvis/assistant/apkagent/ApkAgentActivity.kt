@@ -1,7 +1,8 @@
 package com.jarvis.assistant.apkagent
 
+import androidx.activity.ComponentActivity
+
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -26,7 +27,7 @@ import kotlinx.coroutines.withContext
  * DEV STYLE: APK Agent dashboard - import an APK, get a truthful analysis
  * report, then plan changes one question at a time with explicit approval.
  */
-class ApkAgentActivity : Activity() {
+class ApkAgentActivity : ComponentActivity() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var reportView: TextView
@@ -82,7 +83,7 @@ class ApkAgentActivity : Activity() {
             typeface = Typeface.MONOSPACE
             setTextColor(0xFFCBD5F0.toInt())
             setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = GradientDrawable().apply { setColor(0xFF101828.toInt()); cornerRadius = dp(14f) }
+            background = GradientDrawable().apply { setColor(0xFF101828.toInt()); cornerRadius = dp(14f).toFloat() }
             visibility = View.GONE
         }
         val reportScroll = ScrollView(this)
@@ -102,7 +103,7 @@ class ApkAgentActivity : Activity() {
             setHintTextColor(0xFF5B6B8C.toInt())
             textSize = 12.5f
             background = GradientDrawable().apply {
-                setColor(0xFF101828.toInt()); cornerRadius = dp(12f)
+                setColor(0xFF101828.toInt()); cornerRadius = dp(12f).toFloat()
                 setStroke(dp(1), 0xFF24304A.toInt())
             }
             setPadding(dp(12), dp(10), dp(12), dp(10))
@@ -166,7 +167,7 @@ class ApkAgentActivity : Activity() {
         textSize = 12.5f
         typeface = Typeface.DEFAULT_BOLD
         setTextColor(0xFFFFFFFF.toInt())
-        background = GradientDrawable().apply { setColor(color); cornerRadius = dp(999f) }
+        background = GradientDrawable().apply { setColor(color); cornerRadius = dp(999f).toFloat() }
         setPadding(dp(18), dp(10), dp(18), dp(10))
         setOnClickListener { onClick() }
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) }

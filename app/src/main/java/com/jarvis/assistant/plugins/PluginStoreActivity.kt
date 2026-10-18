@@ -151,8 +151,8 @@ class PluginStoreActivity : Activity() {
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 
-    private fun section(text: String): TextView = TextView(this).apply {
-        text = text
+    private fun section(label: String): TextView = TextView(this).apply {
+        text = label
         textSize = 13f
         typeface = Typeface.DEFAULT_BOLD
         setTextColor(0xFFCBD5F0.toInt())
@@ -162,7 +162,7 @@ class PluginStoreActivity : Activity() {
     private fun card(title: String, desc: String, chip: String, active: Boolean, onClick: (() -> Unit)?): View {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply { setColor(0xFF101828.toInt()); cornerRadius = dp(18f) }
+            background = GradientDrawable().apply { setColor(0xFF101828.toInt()); cornerRadius = dp(18f).toFloat().toFloat() }
             setPadding(dp(16), dp(14), dp(16), dp(14))
         }
         card.addView(LinearLayout(this).apply {
@@ -183,7 +183,7 @@ class PluginStoreActivity : Activity() {
                 setTextColor(if (active) 0xFF22D3EE.toInt() else 0xFF070B14.toInt())
                 background = GradientDrawable().apply {
                     setColor(if (active) 0x2A22D3EE else 0xFF6C5CE7.toInt())
-                    cornerRadius = dp(999f)
+                    cornerRadius = dp(999f).toFloat().toFloat()
                 }
                 setPadding(dp(10), dp(4), dp(10), dp(4))
             })
@@ -205,7 +205,7 @@ class PluginStoreActivity : Activity() {
         textSize = 13f
         typeface = Typeface.DEFAULT_BOLD
         setTextColor(0xFFFFFFFF.toInt())
-        background = GradientDrawable().apply { setColor(color); cornerRadius = dp(999f) }
+        background = GradientDrawable().apply { setColor(color); cornerRadius = dp(999f).toFloat().toFloat() }
         setPadding(dp(18), dp(9), dp(18), dp(9))
         setOnClickListener { onClick() }
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(10) }
@@ -213,9 +213,11 @@ class PluginStoreActivity : Activity() {
 
     private fun box(): GradientDrawable = GradientDrawable().apply {
         setColor(0xFF101828.toInt())
-        cornerRadius = dp(12f)
+        cornerRadius = dp(12f).toFloat().toFloat()
         setStroke(dp(1), 0xFF24304A.toInt())
     }
+
+        private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
     private fun dp(v: Float): Int = (v * resources.displayMetrics.density).toInt()
 }

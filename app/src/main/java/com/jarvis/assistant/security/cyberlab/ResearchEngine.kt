@@ -34,7 +34,8 @@ class ResearchEngine(private val context: Context) {
         if (!f.exists()) return emptyList()
         return try {
             val arr = JSONArray(f.readText())
-            (0 until arr.length()).map { o ->
+            (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
                 Proposal(
                     id = o.optString("id"), title = o.optString("title"), problem = o.optString("problem"),
                     evidence = o.optString("evidence"), solution = o.optString("solution"),

@@ -124,7 +124,6 @@ object SkillRegistry {
         if (lower.contains("exfiltrate") || lower.contains("keylog")) flags.add("data exfiltration wording")
         if (Regex("bypass\\s+(licen|auth|drm)").containsMatchIn(lower)) flags.add("license/auth bypass wording")
         if (lower.contains("disable security")) flags.add("security-disabling wording")
-        patterns.clear()
         return flags
     }
 

@@ -32,7 +32,7 @@ class ResearchScheduler(context: Context) {
         val list = read()
         if (list.any { it.topic.equals(clean, ignoreCase = true) && it.status == "QUEUED" }) return null
         val task = Task(
-            id = FindingsStore.fingerprint("research-task", trigger, clean),
+            id = java.util.UUID.nameUUIDFromBytes(("research-task|" + trigger + "|" + clean).toByteArray()).toString(),
             topic = clean,
             trigger = trigger,
             priority = priority.coerceIn(1, 5),
