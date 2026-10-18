@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-debug-apk:
@@ -86,3 +86,32 @@ jobs:
           path: app/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Show the APK checksum
+        if: success()
+        run: |
+          APK=$(find app/build/outputs/apk -type f -name '*.apk' -print -quit)
+          echo "APK: $APK"
+          sha256sum "$APK" | tee apk-sha256.txt
+
+      # The artifact download is a .zip that some Android file managers cannot unpack.
+      # A release asset gives a direct .apk download (no zip, no unzip step).
+      - name: Publish a direct APK download
+        if: success() && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          APK=$(find app/build/outputs/apk -type f -name '*.apk' -print -quit)
+          TAG="apk-build-${GITHUB_RUN_NUMBER}"
+          NAME="Jarvis-${GITHUB_RUN_NUMBER}.apk"
+          NOTES="Direct install: download the .apk asset below - there is no zip to unpack. Signed with the project's permanent release key. The SHA-256 is printed in this run's log and attached as apk-sha256.txt."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK#$NAME" apk-sha256.txt --clobber
+          else
+            gh release create "$TAG" "$APK#$NAME" apk-sha256.txt \
+              --target "${GITHUB_REF_NAME}" \
+              --title "Jarvis APK - build ${GITHUB_RUN_NUMBER}" \
+              --notes "$NOTES"
+          fi
+          echo "Direct download: https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${NAME}"
