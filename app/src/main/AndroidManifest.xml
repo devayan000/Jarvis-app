@@ -251,6 +251,11 @@
             android:label="AI Background Remover"
             android:windowSoftInputMode="adjustResize" />
 
+        <activity
+            android:name=".ui.voice.VoiceExperienceActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
     </application>
 
 </manifest>
