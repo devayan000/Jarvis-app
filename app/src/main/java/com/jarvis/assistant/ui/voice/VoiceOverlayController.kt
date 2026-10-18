@@ -3,6 +3,8 @@ package com.jarvis.assistant.ui.voice
 import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
+import android.os.Handler
+import android.os.Looper
 import android.os.Build
 import android.provider.Settings
 import android.view.Gravity
@@ -34,8 +36,12 @@ object VoiceOverlayController {
     fun isVisible(): Boolean = panel != null
 
     fun show(context: Context) {
-        if (panel != null) return
         val app = context.applicationContext
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            Handler(Looper.getMainLooper()).post { show(app) }
+            return
+        }
+        if (panel != null) return
         if (!Settings.canDrawOverlays(app)) return
         val jarvis = app as? JarvisApp ?: return
         val manager = app.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
