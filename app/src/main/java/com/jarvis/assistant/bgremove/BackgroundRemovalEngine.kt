@@ -76,7 +76,6 @@ class BackgroundRemovalEngine(private val context: Context) {
         return HostRemovalClient.ping(host)
     }
 
-    fun saveToGallery(png: File, displayName: String): Result<String> = runCatching {
-        ImageSaver.save(context, png, displayName)
-    }
+    /** Throws with a readable reason when the gallery entry cannot be written. */
+    fun saveToGallery(png: File, displayName: String): String = ImageSaver.save(context, png, displayName)
 }

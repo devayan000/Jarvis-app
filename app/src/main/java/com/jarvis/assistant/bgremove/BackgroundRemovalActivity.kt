@@ -6,7 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.View
-import android.view.WindowInsetsControllerCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
@@ -16,6 +16,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import com.jarvis.assistant.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -222,13 +223,12 @@ class BackgroundRemovalActivity : AppCompatActivity() {
     private fun saveResult() {
         val png = resultFile ?: return
         val name = selected?.displayName ?: "photo.png"
-        when (val saved = engine.saveToGallery(png, name)) {
-            is Result.Success -> {
-                statusText.text = saved.getOrNull() ?: BgRemovalErrors.SAVE_FAILED
-                resultText.text = "Original image untouched."
-            }
-            is Result.Failure -> statusText.text = BgRemovalErrors.SAVE_FAILED + " " + (saved.exceptionOrNull()?.message ?: "")
+        statusText.text = try {
+            engine.saveToGallery(png, name)
+        } catch (error: Exception) {
+            BgRemovalErrors.SAVE_FAILED + " " + (error.message ?: "")
         }
+        resultText.text = "Original image untouched."
     }
 
     private fun cyclePreview() {
