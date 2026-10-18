@@ -61,7 +61,9 @@ object ExecutionGateway {
     }
 
     fun redact(text: String): String = text
+        .replace(Regex("(?i)\\b(bearer|basic)\\s+[A-Za-z0-9._~+/=*-]{6,}"), "$1 ***")
         .replace(Regex("(?i)(password|passwd|secret|token|api[_-]?key|authorization)\\s*[:=]\\s*\\S+"), "$1=***")
+        .replace(Regex("\\*{4,}"), "***")
         .replace(Regex("Bearer\\s+\\S+"), "Bearer ***")
         .replace(Regex("(?i)\\b(ghp|gho|ghs|xoxb|xoxp|sk)-[A-Za-z0-9_-]{10,}"), "***")
 
