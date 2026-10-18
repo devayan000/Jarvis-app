@@ -36,7 +36,7 @@ data class AgentRunState(
  */
 object AgentTaskEngine {
 
-    enum class State { IDLE, RUNNING, PAUSED, COMPLETED, FAILED }
+    enum class State { IDLE, RUNNING, PAUSED, OBSERVING, COMPLETED, FAILED }
 
     enum class CompletionEvidence { END_REACHED, RESULTS_RECORDED, VERIFIED_GOAL, USER_CONFIRMED }
 
@@ -119,9 +119,9 @@ object AgentTaskEngine {
     fun resumeTask(): Boolean {
         val current = _taskState.value ?: return false
         if (!_isPaused.value) return false
-        _state.value = State.RUNNING
+        _state.value = State.OBSERVING
         _isPaused.value = false
-        _taskState.value = current.copy(currentStatus = State.RUNNING.name)
+        _taskState.value = current.copy(currentStatus = State.OBSERVING.name)
         return true
     }
 
