@@ -23,12 +23,13 @@ object ApkChangePlanner {
     @Volatile private var current: Session? = null
 
     fun start(report: ApkMetadataAnalyzer.ApkReport): String {
-        return startWithReport(ApkMetadataAnalyzer.toText(report))
+        val answer = startWithReport(ApkMetadataAnalyzer.toText(report))
+        current?.report = report
+        return answer
     }
 
     fun startWithReport(reportText: String): String {
         val s = Session()
-        s.report = report
         current = s
         return "Analysis done. Which part do you want to modify - UI, voice commands, settings, or another feature?"
     }
