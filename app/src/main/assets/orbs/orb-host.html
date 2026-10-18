@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Jarvis Orb</title>
+<style>
+ html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+ #stage{position:fixed;inset:0;display:block;border:0;width:100%;height:100%;background:transparent}
+</style></head>
+<body>
+<iframe id="stage" allow="microphone; autoplay" title="Jarvis orb"></iframe>
+<script>
+ (function () {
+  var FILES = { jarvis1: "jarvis1.html", "voice-orb": "voice-orb.html", "face-flow": "face-flow/index.html" };
+  var frame = document.getElementById("stage");
+  var current = null;
+  function fromQuery() {
+    var q = (location.search || "").replace(/^\?/, "").split("&");
+    for (var i = 0; i < q.length; i++) { var kv = q[i].split("="); if (kv[0] === "orb") return decodeURIComponent(kv[1] || ""); }
+    return "";
+  }
+  function show(id) {
+    if (!FILES[id]) id = "jarvis1";
+    if (current === id) return;
+    current = id;
+    frame.src = FILES[id];
+  }
+  frame.addEventListener("load", function () {
+    if (current === "face-flow") return;
+    try { frame.contentDocument.documentElement.style.setProperty("--bg", "transparent"); } catch (e) {}
+  });
+  window.JarvisVisual = { set: show, current: function () { return current; } };
+  // Older home-screen hooks stay harmless no-ops so nothing breaks.
+  window.JarvisOrb = { setState: function () {}, setTheme: function () {}, setBackground: function () {}, setExternalAudio: function () {} };
+  show(fromQuery() || "jarvis1");
+ })();
+</script>
+</body></html>
