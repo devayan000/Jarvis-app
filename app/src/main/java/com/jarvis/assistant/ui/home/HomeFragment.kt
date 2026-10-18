@@ -203,9 +203,8 @@ class HomeFragment : Fragment() {
                 gestureDetector.onTouchEvent(event)
                 v.onTouchEvent(event)
             }
-
             loadedOrbStyle = preferences.orbStyle
-            loadUrl("file:///android_asset/orbs/orb-host.html?embedded=1&orb=" + loadedOrbStyle)
+            loadUrl(orbUrl(loadedOrbStyle))
         }
     }
 
@@ -230,17 +229,28 @@ class HomeFragment : Fragment() {
         pendingCustomHex = customHex
         if (!isPageLoaded) return
         activity?.runOnUiThread {
-            if (themeKey == "custom" && !customHex.isNullOrBlank()) {
+            val key = if (themeKey == "custom") "custom" else themeKey
+            binding.orbWebView.evaluateJavascript("window.JarvisOrb && window.JarvisOrb.setTheme('$key');", null)
+            if (key == "custom" && !customHex.isNullOrBlank()) {
                 binding.orbWebView.evaluateJavascript("window.JarvisOrb && window.JarvisOrb.setBackground('$customHex');", null)
-            } else {
-                val mapped = when (themeKey) {
-                    "dark" -> "dark"
-                    "red" -> "red"
-                    "sunset" -> "sunset"
-                    else -> "light"
-                }
-                binding.orbWebView.evaluateJavascript("window.JarvisOrb && window.JarvisOrb.setTheme('$mapped');", null)
             }
+        }
+    }
+    private fun orbUrl(style: String): String {
+        val theme = preferences.appTheme
+        val accent = if (theme == "custom") preferences.customThemeColor else ""
+        val url = StringBuilder("file:///android_asset/orbs/orb-host.html?embedded=1&theme=").append(theme)
+        if (accent.isNotBlank()) url.append("&accent=").append(android.net.Uri.encode(accent))
+        return url.append("&orb=").append(style).toString()
+    }
+
+    /** Shows Jarvis's own answer on the orb. Nothing else is ever drawn there. */
+    fun sayToOrb(text: String) {
+        val clean = text.trim()
+        if (clean.isEmpty() || !isPageLoaded) return
+        val escaped = clean.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ").replace("\r", "")
+        activity?.runOnUiThread {
+            binding.orbWebView.evaluateJavascript("window.JarvisOrb && window.JarvisOrb.say('$escaped');", null)
         }
     }
 

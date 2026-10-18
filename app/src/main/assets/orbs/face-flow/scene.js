@@ -3,12 +3,12 @@
    No camera input, no AI endpoint. Reel timeline and event-driven dialogue modes share the same renderer. */
 (async()=>{
 const T=THREE,M=Motion,params=new URLSearchParams(location.search);
-const live=params.get('mode')==='dialogue';if(live)document.body.classList.add('dialogue');
+const embedded=/embedded=1/.test(location.search);const live=embedded||(params.get('mode')==='dialogue');if(live)document.body.classList.add('dialogue');
 const capture=params.has('capture');if(capture)document.body.classList.add('capture');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let amber=params.get('palette')==='amber',time=Number(params.get('t')||(reduced?5.3:0)),playing=!capture&&!reduced,voice=params.get('text')!=='subtitles';
-const renderer=new T.WebGLRenderer({canvas:document.querySelector('#scene'),antialias:false,alpha:false,preserveDrawingBuffer:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(1);renderer.setSize(innerWidth,innerHeight);renderer.setClearColor(0x020405);renderer.outputColorSpace=T.LinearSRGBColorSpace;
+const renderer=new T.WebGLRenderer({canvas:document.querySelector('#scene'),antialias:false,alpha:true,preserveDrawingBuffer:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(1);renderer.setSize(innerWidth,innerHeight);renderer.setClearColor(0x000000,0);renderer.outputColorSpace=T.LinearSRGBColorSpace;
 renderer.info.autoReset=false;
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(34,innerWidth/innerHeight,.1,80);
 camera.position.set(0,.3,12.2);camera.lookAt(0,.3,0);
@@ -233,8 +233,7 @@ window.renderAt=(t)=>{
  if(window.solid)window.solid.rotation.y=uniforms.uYaw.value;
  title.style.opacity=String(1-M.gate(time,2.,3.)+M.gate(time,11.4,12.));
  const word=narration.words.find(w=>time>=w.start&&time<w.start+w.duration+.10);
- caption.textContent=!voice&&word?word.text.toLowerCase()+(word===narration.words.at(-1)?'.':''):'';
- caption.style.opacity=word?String(M.blurIn(time-word.start,.10).o):'0';
+ if(!embedded){caption.textContent=!voice&&word?word.text.toLowerCase()+(word===narration.words.at(-1)?'.':''):'';caption.style.opacity=word?String(M.blurIn(time-word.start,.10).o):'0';}
  document.querySelector('#time').value=time;
  draw();renderer.getContext().flush();
  return {t:time,count,palette:amber?'amber':'ice',yaw:uniforms.uYaw.value,speech:uniforms.uSpeech.value,gaze:uniforms.uGaze.value,voiceMode:voice?'voice':'subtitles',drawCalls:renderer.info.render.calls};

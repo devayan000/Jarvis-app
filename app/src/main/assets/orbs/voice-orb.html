@@ -8,12 +8,13 @@
 <style>
   :root {
     color-scheme: dark;
-    --bg: #050509;
+    --bg: transparent;
     --ink: #f4f1fa;
     --mute: #9d96b1;
   }
   body {
-    background-color: var(--bg);
+      background-color: transparent;
+      overflow: hidden;
     color: var(--ink);
     font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     overflow: hidden;
@@ -329,5 +330,33 @@
     }
   };
   </script>
+
+<script>
+  (function () {
+    var params = new URLSearchParams(location.search);
+    var theme = params.get('theme') || '';
+    function luminance(hex) {
+      var h = String(hex || '').replace('#', '');
+      if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+      if (h.length !== 6) return null;
+      var c = [0, 2, 4].map(function (i) { return parseInt(h.substr(i, 2), 16) / 255; });
+      return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    }
+    var accentLum = luminance(params.get('accent') || '');
+    var light = theme === 'light' || theme === 'sunset' || (theme === 'custom' && (accentLum === null || accentLum > 0.55));
+    var host = document.getElementById('voice-orb-canvas');
+    if (!light) {
+      if (host) host.style.setProperty('--cap-user', '#ffd6a8');
+      return;
+    }
+    document.documentElement.style.setProperty('--ink', '#16241c');
+    document.documentElement.style.setProperty('--mute', '#4b5a50');
+    if (host) {
+      host.style.setProperty('--cap', '#16241c');
+      host.style.setProperty('--cap-user', '#8a4b12');
+      host.style.setProperty('--cap-dim', 'rgba(22, 36, 28, .55)');
+    }
+  })();
+</script>
 </body>
 </html>
