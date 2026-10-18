@@ -1,3 +1,4 @@
+import java.net.URLClassLoader
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -161,17 +162,17 @@ val probeChain = probeInput
     .replace(Regex("(?i)\\b(bearer|basic)\\s+[A-Za-z0-9._~+/=*-]{6,}"), "$1 ***")
     .replace(Regex("(?i)(password|passwd|secret|token|api[_-]?key|authorization)\\s*[:=]\\s*\\S+"), "$1=***")
     .replace(Regex("\\*{4,}"), "***")
-println("JARVIS_PROBE_CHAIN=$probeChain")
+println("JARVIS_PROBE_CHAIN=" + probeChain)
 println("JARVIS_PROBE_CHAIN_LONG_STAR_RUNS=" + Regex("\\*{4,}").findAll(probeChain).count())
 tasks.matching { it.name == "compileDebugKotlin" }.configureEach {
     doLast {
         runCatching {
-            val dir = layout.buildDirectory.dir("tmp/kotlin-classes/debug").get().asFile
-            val loader = java.net.URLClassLoader(arrayOf(dir.toURI().toURL()), javaClass.classLoader)
+            val classesDir = project.file("build/tmp/kotlin-classes/debug")
+            val loader = URLClassLoader(arrayOf(classesDir.toURI().toURL()), javaClass.classLoader)
             val cls = loader.loadClass("com.jarvis.assistant.security.cyberlab.ExecutionGateway")
             val inst = cls.getField("INSTANCE").get(null)
             val out = cls.getMethod("redact", String::class.java).invoke(inst, probeInput) as String
-            println("JARVIS_PROBE_COMPILED=$out")
+            println("JARVIS_PROBE_COMPILED=" + out)
             println("JARVIS_PROBE_COMPILED_LONG_STAR_RUNS=" + Regex("\\*{4,}").findAll(out).count())
         }.onFailure { println("JARVIS_PROBE_COMPILED_ERROR=" + it.message) }
     }
