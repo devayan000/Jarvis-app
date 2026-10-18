@@ -2859,6 +2859,17 @@ class JarvisConversationService : Service() {
         val isAwaitingConfirm = app.whatsAppAssistant.hasPendingDraft() || pendingGenericCommand != null
         val isAwaitingDisambig = app.whatsAppAssistant.isAwaitingDisambiguation()
 
+        // DEV STYLE: Visual UI intelligence - grounded on-screen commands ("tap the Search button",
+        // "scroll down and find the next option", "what's on the screen"). Verified before any success claim.
+        if (!isAwaitingConfirm && !isAwaitingDisambig &&
+            com.jarvis.assistant.vision.ui.AutomationSession.canHandle(cleanSpeech)
+        ) {
+            lastHandledCommandText = cleanSpeech
+            Log.i("JarvisService", "Visual UI command: '$cleanSpeech'")
+            com.jarvis.assistant.vision.ui.AutomationSession.tryHandle(cleanSpeech) { announce(it) }
+            return
+        }
+
         val parsed = com.jarvis.assistant.automation.command.CommandParser.parse(
             input = cleanSpeech,
             isAwaitingConfirmation = isAwaitingConfirm,

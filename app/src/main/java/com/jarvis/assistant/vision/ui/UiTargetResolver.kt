@@ -61,7 +61,10 @@ class UiTargetResolver(private val engine: UiGroundingEngine = UiGroundingEngine
 
     private fun resolveByLabel(spec: UiTargetSpec, elements: List<UiElementInfo>): UiResolution {
         val ranked = rank(spec, elements)
-        if (ranked.isEmpty()) return UiResolution(spec, null, emptyList())
+        if (ranked.isEmpty()) {
+            if (spec.ordinal != null) return resolveByPosition(spec, elements)
+            return UiResolution(spec, null, emptyList())
+        }
         val ordinal = spec.ordinal
         if (ordinal != null) {
             val ordered = ranked.sortedWith(compareBy({ it.element.bounds.top }, { it.element.bounds.left }))
@@ -73,6 +76,24 @@ class UiTargetResolver(private val engine: UiGroundingEngine = UiGroundingEngine
         val second = ranked.getOrNull(1)
         val ambiguous = second != null && second.score == top.score && !sameRow(top.element, second.element)
         return UiResolution(spec, if (ambiguous) null else top.element, ranked, ambiguous)
+    }
+
+    /** "the first option" / "the next one": a positional choice among real, labelled clickable elements. */
+    private fun resolveByPosition(spec: UiTargetSpec, elements: List<UiElementInfo>): UiResolution {
+        val ordered = elements
+            .filter { it.hasTextOrDesc && (it.isClickable || !it.isGenericContainer) }
+            .sortedWith(compareBy({ it.bounds.top }, { it.bounds.left }))
+        if (ordered.isEmpty()) return UiResolution(spec, null, emptyList())
+        val wanted = spec.ordinal ?: 1
+        val index = if (wanted < 0) ordered.size - 1 else (wanted - 1).coerceIn(0, ordered.size - 1)
+        return UiResolution(
+            spec,
+            ordered[index],
+            ordered.take(6).map { UiCandidate(it, 60, "positional match") },
+            ambiguous = false,
+            usedOcr = false,
+            note = "chosen by position on screen"
+        )
     }
 
     /** Grounds OCR text lines so a screenshot can still resolve a target accessibility cannot. */

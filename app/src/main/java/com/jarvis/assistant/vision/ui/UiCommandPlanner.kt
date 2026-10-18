@@ -123,12 +123,18 @@ object UiCommandPlanner {
         val up = scrollUpWords.any { lower.contains(it) }
         if (!down && !up) return null
         val sought = seekQuery(lower)
+        val ordinal = ordinalOf(lower)
         val attempts = 4
         return if (sought != null) {
+            val query = stripOrdinalWord(sought)
             UiCommandPlan(
                 action = UiActionKind.FIND_AND_ACT,
-                target = UiTargetSpec(query = sought, hints = listOf("seek", if (down) "scroll_forward" else "scroll_backward")),
-                expected = "found " + sought + " after scrolling",
+                target = UiTargetSpec(
+                    query = query,
+                    ordinal = if (query.isBlank()) ordinal else null,
+                    hints = listOf("seek", if (down) "scroll_forward" else "scroll_backward")
+                ),
+                expected = "found " + (if (query.isBlank()) "the requested option" else query) + " after scrolling",
                 maxAttempts = attempts,
                 needsConfirmation = sensitiveWords.any { lower.contains(it) },
                 confirmationQuestion = "That may change something important. Should I continue?",
@@ -159,7 +165,7 @@ object UiCommandPlanner {
         val phrase = seekOnly?.let { afterVerb(raw, it) } ?: afterVerb(raw, verb) ?: return null
         val cleanedPhrase = if (seekOnly != null) cutAtActionClause(phrase) else cutAtActionClause(phrase)
         val ordinal = ordinalOf(lower)
-        val query = cleanLabel(cleanedPhrase)
+        val query = stripOrdinalWord(cleanLabel(cleanedPhrase))
         if (query.isBlank() && ordinal == null) return null
         val sensitive = sensitiveWords.any { lower.contains(it) }
         val toggle = toggleWords.any { lower.contains(it) }
@@ -177,6 +183,16 @@ object UiCommandPlanner {
             confirmationQuestion = if (sensitive) "That looks like it changes something important. Should I continue?" else null,
             originalUtterance = raw
         )
+    }
+
+    private val ordinalWords = setOf(
+        "first", "one", "ek", "prothom", "second", "two", "dui", "ditio",
+        "third", "three", "tin", "tritio", "next", "porer", "last", "shesh"
+    )
+
+    /** "the next option" is a position, not a text to search for. */
+    private fun stripOrdinalWord(query: String): String {
+        return query.split(" ").filter { it.isNotBlank() && it !in ordinalWords }.joinToString(" ")
     }
 
     private fun ordinalOf(lower: String): Int? {
