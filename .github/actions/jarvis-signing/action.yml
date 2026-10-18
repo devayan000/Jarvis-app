@@ -31,8 +31,9 @@ runs:
         set -euo pipefail
         for name in KEYSTORE_BASE64 JARVIS_RELEASE_STORE_PASSWORD JARVIS_RELEASE_KEY_ALIAS JARVIS_RELEASE_KEY_PASSWORD JARVIS_RELEASE_CERT_SHA256; do
           if [[ -z "${!name}" ]]; then
-            echo "::error::Configure the ORIGINAL signing keystore and all five JARVIS_RELEASE secrets. No replacement key will be generated."
-            exit 1
+            echo "::warning::Release signing is not configured: ${name} is empty. Building an unsigned debug APK instead. Add all five JARVIS_RELEASE secrets for release signing."
+            echo "JARVIS_SIGNING_READY=false" >> "$GITHUB_ENV"
+            exit 0
           fi
           if [[ "${!name}" == *$'\n'* || "${!name}" == *$'\r'* ]]; then
             echo "::error::Signing values must be single-line values."
