@@ -2,19 +2,19 @@ name: Restore permanent Jarvis signing identity
 description: Reuses the publisher keystore and rejects missing or mismatched certificates. Never creates a key.
 inputs:
   keystore-base64:
-    required: true
+    required: false
     description: Base64 of the ORIGINAL keystore, not a newly generated one
   store-password:
-    required: true
+    required: false
     description: Original keystore password
   key-alias:
-    required: true
+    required: false
     description: Original signing alias
   key-password:
-    required: true
+    required: false
     description: Original key password
   certificate-sha256:
-    required: true
+    required: false
     description: Original certificate SHA-256 fingerprint
 runs:
   using: composite
