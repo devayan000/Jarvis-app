@@ -2,21 +2,21 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Jarvis Visual Core</title>
 <style>
- :root{color-scheme:dark;--ink:#f5f2fb;--mute:#a79fb8;--line:rgba(255,255,255,.11);--card:rgba(255,255,255,.045);
- --p1:#ff8ad2;--p2:#9a7bff;--p3:#4fd6e6}
+ :root{color-scheme:dark;--ink:#eaffd6;--mute:#a8c98a;--line:rgba(255,255,255,.11);--card:rgba(255,255,255,.045);
+ --p1:#bef264;--p2:#65a30d;--p3:#0ea472}
  *{box-sizing:border-box}
- body{margin:0;padding:18px 16px 26px;background:radial-gradient(120% 70% at 50% -10%,rgba(154,123,255,.22),transparent 60%),radial-gradient(90% 60% at 100% 0%,rgba(79,214,230,.16),transparent 55%),#08080d;
+ body{margin:0;padding:18px 16px 26px;background:radial-gradient(120% 70% at 50% -10%,rgba(163,230,53,.20),transparent 60%),radial-gradient(90% 60% at 100% 0%,rgba(14,164,114,.18),transparent 55%),#06140b;
    color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
  .kicker{font-size:11px;letter-spacing:.24em;color:var(--mute);text-align:center}
  h1{margin:4px 0 2px;font-size:25px;text-align:center;font-weight:800;letter-spacing:-.02em}
  h1 span{background:linear-gradient(92deg,var(--p1),var(--p2) 55%,var(--p3));-webkit-background-clip:text;background-clip:text;color:transparent}
  .sub{margin:0 auto 16px;max-width:330px;text-align:center;font-size:12.5px;line-height:1.5;color:var(--mute)}
- .stage{position:relative;border-radius:22px;padding:1px;background:linear-gradient(140deg,rgba(255,138,210,.75),rgba(154,123,255,.55) 45%,rgba(79,214,230,.6))}
- .stage-in{position:relative;border-radius:21px;overflow:hidden;background:#050509;aspect-ratio:1/1}
+ .stage{position:relative;border-radius:22px;padding:1px;background:linear-gradient(140deg,rgba(190,242,100,.8),rgba(101,163,13,.6) 45%,rgba(14,164,114,.62))}
+ .stage-in{position:relative;border-radius:21px;overflow:hidden;background:#04120a;aspect-ratio:1/1}
  iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent}
  .sheen{pointer-events:none;position:absolute;inset:0;border-radius:21px;background:linear-gradient(180deg,rgba(255,255,255,.06),transparent 32%)}
  .meta{display:flex;align-items:center;justify-content:center;gap:8px;margin:10px 0 16px;font-size:13px}
- .badge{font-size:10px;letter-spacing:.14em;font-weight:700;padding:4px 9px;border-radius:999px;border:1px solid var(--line);color:var(--p1);background:rgba(255,138,210,.09)}
+ .badge{font-size:10px;letter-spacing:.14em;font-weight:700;padding:4px 9px;border-radius:999px;border:1px solid var(--line);color:var(--p1);background:rgba(190,242,100,.10)}
  .grid{display:grid;grid-template-columns:1fr;gap:10px}
  .card{display:flex;gap:12px;align-items:center;text-align:left;width:100%;padding:12px;border-radius:16px;cursor:pointer;
   border:1px solid var(--line);background:var(--card);color:inherit;transition:border-color .18s,transform .18s,background .18s}
@@ -30,7 +30,7 @@
  .ctag{font-size:9.5px;letter-spacing:.13em;margin-left:7px;color:var(--p3);border:1px solid var(--line);border-radius:999px;padding:2px 7px;vertical-align:1px}
  .cline{font-size:11.5px;line-height:1.45;color:var(--mute);margin-top:3px}
  .apply{position:sticky;bottom:0;margin-top:16px;width:100%;padding:15px;border:0;border-radius:16px;font-size:13.5px;font-weight:800;letter-spacing:.1em;
-  color:#12060f;background:linear-gradient(92deg,var(--p1),var(--p2) 55%,var(--p3));box-shadow:0 12px 30px rgba(154,123,255,.28)}
+  color:#06210f;background:linear-gradient(92deg,var(--p1),var(--p2) 55%,var(--p3));box-shadow:0 12px 30px rgba(101,163,13,.32)}
  .apply[disabled]{opacity:.55;box-shadow:none}
  .hint{margin-top:9px;text-align:center;font-size:11px;color:var(--mute)}
  .toast{position:fixed;left:50%;bottom:84px;transform:translate(-50%,14px);opacity:0;pointer-events:none;transition:.24s;

@@ -7,8 +7,8 @@
 <style>
   :root {
         --bg: transparent;
-    --ink: #f4f1fa;
-    --mute: #a49db4;
+    --ink: #eaffd6;
+    --mute: #c3e39a;
     --line: rgba(255, 255, 255, .1);
     --chip: rgba(255, 255, 255, .05);
   }
@@ -49,7 +49,7 @@
   (() => {
     if (customElements.get('speaking-orb')) return;
     const names = ['listening', 'speaking'];
-    const colors = [[255,185,105],[255,150,214]];
+    const colors = [[190,242,100],[52,211,153]];
     const SPK = 1;
     const cache = new Map();
 
@@ -221,7 +221,7 @@
       tick=(now)=>{
         if(this.hasAttribute('recording'))return;
         const dt=this.last?Math.min((now-this.last)/1000,.05):0;this.last=now;this.time+=dt;
-        if(!this.hasAttribute('particles')&&dt){this.slow=dt>.025?this.slow+1:0;if(this.slow>30&&this.auto>800){this.auto=Math.max(800,Math.round(this.auto*.6));this.slow=0;}}
+        if(!this.hasAttribute('particles')&&dt){this.slow=dt>.025?this.slow+1:0;if(this.slow>30&&this.auto>1600){this.auto=Math.max(1600,Math.round(this.auto*.6));this.slow=0;}}
         const k=1-Math.exp(-dt*7);
         this.weights=this.weights.map((w,i)=>w+((names[i]===this.state?1:0)-w)*k);
         const L=this.line;let raw=0,lt=0;
@@ -305,12 +305,12 @@
         const ctx=this.ctx,size=this.canvas.width;if(!size)return;
         const unit=size/720;ctx.setTransform(unit,0,0,unit,0,0);ctx.clearRect(0,0,720,720);
         const rgb=[0,1,2].map(c=>Math.round(colors.reduce((s,col,i)=>s+col[c]*w[i],0))),color=rgb.join(',');
-        const ws=w[SPK],glow=.075+.05*env*ws;
-        const halo=ctx.createRadialGradient(360,360,10,360,360,305+25*env*ws);
+        const ws=w[SPK],glow=.145+.095*env*ws;
+        const halo=ctx.createRadialGradient(360,360,10,360,360,320+36*env*ws);
         halo.addColorStop(0,`rgba(${color},${glow})`);halo.addColorStop(.57,`rgba(${color},${glow*.47})`);halo.addColorStop(1,`rgba(${color},0)`);
         ctx.fillStyle=halo;ctx.fillRect(0,0,720,720);
-        const count=this.particles,seeds=seedsFor(count);
-        const fine=Math.max(.5,Math.pow(1000/count,.55)),light=Math.min(1,Math.pow(1000/(count*fine*fine),.35));
+        const count=Math.min(20000,Math.round(this.particles*2)),seeds=seedsFor(count);
+        const fine=Math.max(.6,Math.pow(1000/count,.55)*1.7),light=Math.min(1,Math.pow(1000/(count*fine*fine),.35)*1.6);
         if(!this.buf||this.buf.length<count*5)this.buf=new Float32Array(count*5);
         const buf=this.buf,[w0,w1]=w,spin=t*.23,cs=Math.cos(spin),sn=Math.sin(spin),wave=8+this.level*22;
         const rings=onsets.map(o=>{const a=t-o;return {h:-1.15+a*2.1,g:Math.pow(1-a/1.2,2)};});

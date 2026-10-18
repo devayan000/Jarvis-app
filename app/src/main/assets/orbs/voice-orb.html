@@ -4,13 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Voice Orb Complete Preview</title>
-<script src="https://cdn.tailwindcss.com"></script>
 <style>
   :root {
     color-scheme: dark;
     --bg: transparent;
-    --ink: #f4f1fa;
-    --mute: #9d96b1;
+    --ink: #eaffd6;
+    --mute: #c3e39a;
   }
   body {
       background-color: transparent;
@@ -19,6 +18,7 @@
     font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     overflow: hidden;
   }
+  .min-h-screen{min-height:100vh}.flex{display:flex}.flex-col{flex-direction:column}.items-center{align-items:center}.justify-center{justify-content:center}.p-6{padding:1.5rem}.select-none{user-select:none;-webkit-user-select:none}.w-full{width:100%}.max-w-lg{max-width:32rem}.my-auto{margin-top:auto;margin-bottom:auto}
   voice-orb {
     display: block;
     width: 100%;
@@ -105,17 +105,17 @@
         float depth=clamp((pos.z+1.35)/2.7,0.0,1.0);
         float perspective=3.8/(3.8-pos.z*.60);
         gl_Position=vec4(pos.xy*perspective*.61,0,1);
-        float point=(2.0+1.8*depth+.85*rim)*density;
+        float point=(2.8+2.5*depth+1.2*rim)*density;
         point+=active*high*pop*1.8;
-        gl_PointSize=max(1.8,point*pixels/720.0);
+        gl_PointSize=max(2.4,point*pixels/720.0);
         float cool=.5+.5*sin(n.y*2.1+n.x*1.6+drift*.65);
-        vec3 ci=mix(vec3(.42,.49,.77),vec3(.80,.69,.98),cool);
-        vec3 cl=mix(vec3(.07,.54,.68),vec3(.43,1.0,.67),cool);
-        vec3 cs=mix(vec3(1.0,.57,.18),vec3(1.0,.85,.40),cool);
-        vec3 cp=mix(vec3(.96,.27,.62),vec3(1.0,.55,.82),cool);
+        vec3 ci=mix(vec3(.20,.44,.22),vec3(.45,.68,.30),cool);
+        vec3 cl=mix(vec3(.55,.92,.22),vec3(.78,1.0,.44),cool);
+        vec3 cs=mix(vec3(.36,.66,.20),vec3(.66,.90,.34),cool);
+        vec3 cp=mix(vec3(.16,.88,.52),vec3(.40,1.0,.72),cool);
         tint=ci*weights.x+cl*weights.y+cs*weights.z+cp*weights.w;
-        tint+=belts*(vec3(.3,.7,1.0)*weights.y+vec3(1.0,.4,.7)*weights.w);
-        strength=(.35+.65*depth)*(.7+.3*rim)+flow*active*.5;
+        tint+=belts*(vec3(.66,1.0,.32)*weights.y+vec3(.20,.96,.60)*weights.w);
+        strength=(.44+.74*depth)*(.78+.3*rim)+flow*active*.55;
         spark=pop*active*high*1.6;
       }
     `;
@@ -129,7 +129,7 @@
         float r=dot(uv,uv);
         if(r>0.25) discard;
         float core=smoothstep(0.25,0.0,r);
-        vec3 col=tint*strength+vec3(1.0,0.95,0.9)*spark*core;
+        vec3 col=tint*strength*1.35+vec3(1.0,0.98,0.86)*spark*core;
         gl_FragColor=vec4(col*core,core);
       }
     `;
@@ -206,7 +206,7 @@
         gl.useProgram(prog);
         this.prog = prog;
 
-        const count = 6000;
+        const count = 12000;
         const data = sphere(count);
         const buf = gl.createBuffer();
         gl.bindBuffer(gl.ARRAY_BUFFER, buf);
