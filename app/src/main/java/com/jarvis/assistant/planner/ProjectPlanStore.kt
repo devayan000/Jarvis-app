@@ -95,7 +95,6 @@ class ProjectPlanStore(private val context: Context) {
                 else if (dep.status != TaskStatus.COMPLETED.name) warnings.add("Task '" + task.title + "' is blocked by incomplete '" + dep.title + "'.")
             }
             if (task.acceptanceCriteria.isBlank()) warnings.add("Task '" + task.title + "' has no acceptance criteria.")
-            if (task.dependencies.isEmpty()) warnings.add("Task '" + task.title + "' has unknown dependencies (none declared).")
         }
         return warnings
     }

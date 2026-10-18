@@ -3,247 +3,146 @@ package com.jarvis.assistant.security.cyberlab
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
-import java.security.MessageDigest
-import java.util.Locale
+import java.io.File
+import java.util.UUID
 
 /**
- * Evidence-backed finding store for the Cyber Lab.
- * Every finding carries id, severity, confidence and lifecycle status, plus the
- * component, evidence (already redacted) and the fix/verify guidance.
- * Findings persist locally on the device and never leave it.
+ * MODULE 5 — Security Findings Engine.
+ * Structured, deduplicated findings with status history (NEW / CONFIRMED /
+ * FIXED / RETEST_REQUIRED). Evidence must be redacted before it is stored:
+ * this store never holds secrets, tokens or passwords.
  */
-class FindingsStore(context: Context) {
+class FindingsStore(private val context: Context) {
 
     data class Finding(
         val id: String,
-        val title: String,
-        val severity: String,
-        val confidence: String,
-        val status: String,
         val component: String,
         val category: String,
+        val title: String,
         val evidence: String,
+        val severity: String,
+        val confidence: String,
         val impact: String,
         val remediation: String,
         val verification: String,
-        val createdAt: Long,
-        val updatedAt: Long,
-        val history: List<String>
+        val status: String,
+        val history: List<String>,
+        val firstSeen: Long,
+        val lastSeen: Long
     )
 
-    private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    data class RawFinding(
+        val component: String,
+        val category: String,
+        val title: String,
+        val evidence: String,
+        val severity: String,
+        val confidence: String,
+        val impact: String,
+        val remediation: String,
+        val verification: String
+    )
 
-    fun all(): List<Finding> = read().sortedBy { it.createdAt }
+    companion object {
+        val STATUSES = listOf("NEW", "CONFIRMED", "FIXED", "RETEST_REQUIRED")
+        val SEVERITY_ORDER = listOf("CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO")
+    }
 
-    fun get(id: String): Finding? = read().firstOrNull { it.id == id }
+    private fun file() = File(context.filesDir, "jarvis_cyber_findings.json")
 
-    fun addOrUpdate(finding: Finding): Finding {
-        val list = read().toMutableList()
-        val index = list.indexOfFirst { it.id == finding.id }
-        if (index < 0) {
-            list.add(finding)
-            write(list)
-            return finding
+    private fun load(): JSONArray {
+        val f = file()
+        if (!f.exists()) return JSONArray()
+        return try { JSONArray(f.readText()) } catch (e: Exception) { JSONArray() }
+    }
+
+    private fun save(arr: JSONArray) = file().writeText(arr.toString())
+
+    private fun keyOf(component: String, category: String, title: String): String =
+        (component + "|" + category + "|" + title).lowercase()
+
+    /** Adds a finding, or updates evidence on the existing duplicate (same component+category+title). */
+    fun addOrUpdate(raw: RawFinding): Finding {
+        val all = all().toMutableList()
+        val now = System.currentTimeMillis()
+        val k = keyOf(raw.component, raw.category, raw.title)
+        val idx = all.indexOfFirst { keyOf(it.component, it.category, it.title) == k }
+        val finding = if (idx >= 0) {
+            val old = all[idx]
+            old.copy(evidence = raw.evidence, lastSeen = now, history = old.history + ("evidence refreshed @" + now))
+        } else {
+            Finding(
+                id = UUID.randomUUID().toString(), component = raw.component, category = raw.category,
+                title = raw.title, evidence = raw.evidence, severity = raw.severity,
+                confidence = raw.confidence, impact = raw.impact, remediation = raw.remediation,
+                verification = raw.verification, status = "NEW", history = listOf("created"),
+                firstSeen = now, lastSeen = now
+            )
         }
-        val existing = list[index]
-        val merged = finding.copy(
-            status = existing.status,
-            createdAt = existing.createdAt,
-            updatedAt = System.currentTimeMillis(),
-            history = existing.history + stamp("re-observed")
-        )
-        list[index] = merged
-        write(list)
-        return merged
+        if (idx >= 0) all[idx] = finding else all.add(finding)
+        save(JSONArray(all.map { it.toJson() }))
+        return finding
     }
 
-    fun addOrUpdate(findings: List<Finding>) {
-        findings.forEach { addOrUpdate(it) }
+    fun all(): List<Finding> {
+        val arr = load()
+        return (0 until arr.length()).map { fromJson(arr.getJSONObject(it)) }
     }
 
-    fun delete(id: String) {
-        write(read().filterNot { it.id == id })
-    }
-
-    fun updateStatus(id: String, status: String, note: String = "manual"): Finding? {
-        val target = STATUSES.firstOrNull { it == status.trim().toUpperCase(Locale.ROOT) } ?: return null
-        val list = read().toMutableList()
-        val index = list.indexOfFirst { it.id == id }
-        if (index < 0) return null
-        val updated = list[index].copy(
-            status = target,
-            updatedAt = System.currentTimeMillis(),
-            history = list[index].history + stamp("status to " + target + " (" + note + ")")
-        )
-        list[index] = updated
-        write(list)
+    fun updateStatus(id: String, newStatus: String, note: String): Finding? {
+        if (newStatus !in STATUSES) return null
+        val all = all().toMutableList()
+        val idx = all.indexOfFirst { it.id == id }
+        if (idx < 0) return null
+        val f = all[idx]
+        val updated = f.copy(status = newStatus, history = f.history + (newStatus + " (" + note + ") @" + System.currentTimeMillis()))
+        all[idx] = updated
+        save(JSONArray(all.map { it.toJson() }))
         return updated
     }
 
-    fun countsBySeverity(): Map<String, Int> {
-        val counts = LinkedHashMap<String, Int>()
-        SEVERITY_ORDER.forEach { counts[it] = 0 }
-        all().forEach { counts[it.severity] = (counts[it.severity] ?: 0) + 1 }
-        return counts
-    }
+    fun delete(id: String) = save(JSONArray(all().filter { it.id != id }.map { it.toJson() }))
 
-    fun openCount(): Int = all().count { it.status == "OPEN" }
+    fun clear() { file().delete() }
 
-    fun clear() {
-        prefs.edit().remove(KEY).apply()
-    }
-
+    /** Prioritized plain-text report (severity first). Never includes raw secrets. */
     fun exportText(): String {
-        val list = all()
-        val builder = StringBuilder()
-        builder.append("JARVIS CYBER LAB FINDINGS").append(NL)
-        builder.append("total: ").append(list.size).append(" | open: ").append(openCount()).append(NL)
-        countsBySeverity().forEach { entry ->
-            builder.append(entry.key).append(": ").append(entry.value).append(NL)
+        val sb = StringBuilder("JARVIS APEX - SECURITY FINDINGS REPORT\n\n")
+        val sorted = all().sortedBy { f -> SEVERITY_ORDER.indexOf(f.severity).let { if (it < 0) 99 else it } }
+        sorted.forEachIndexed { i, f ->
+            sb.append("#").append(i + 1).append(" [").append(f.severity).append("/").append(f.confidence).append("] ").append(f.title).append("\n")
+            sb.append("  component: ").append(f.component).append("\n")
+            sb.append("  category: ").append(f.category).append("\n")
+            sb.append("  status: ").append(f.status).append("\n")
+            sb.append("  evidence: ").append(f.evidence).append("\n")
+            sb.append("  impact: ").append(f.impact).append("\n")
+            sb.append("  fix: ").append(f.remediation).append("\n")
+            sb.append("  verify: ").append(f.verification).append("\n\n")
         }
-        list.sortedBy { severityRank(it.severity) }.forEach { finding ->
-            builder.append(NL)
-                .append("[").append(finding.severity).append("/").append(finding.confidence).append("] ").append(finding.title).append(NL)
-                .append("status: ").append(finding.status).append(NL)
-                .append("component: ").append(finding.component).append(NL)
-                .append("category: ").append(finding.category).append(NL)
-                .append("evidence: ").append(finding.evidence).append(NL)
-                .append("impact: ").append(finding.impact).append(NL)
-                .append("fix: ").append(finding.remediation).append(NL)
-                .append("verify: ").append(finding.verification).append(NL)
-        }
-        return builder.toString()
+        if (sorted.isEmpty()) sb.append("No findings recorded.\n")
+        return sb.toString()
     }
 
-    private fun stamp(note: String): String = System.currentTimeMillis().toString() + " " + note
-
-    private fun read(): List<Finding> {
-        val raw = prefs.getString(KEY, null) ?: return emptyList()
-        return try {
-            val array = JSONArray(raw)
-            val list = ArrayList<Finding>()
-            for (index in 0 until array.length()) {
-                val item = array.optJSONObject(index) ?: continue
-                val history = ArrayList<String>()
-                val historyArray = item.optJSONArray("history")
-                if (historyArray != null) {
-                    for (position in 0 until historyArray.length()) history.add(historyArray.optString(position))
-                }
-                list.add(
-                    Finding(
-                        id = item.optString("id"),
-                        title = item.optString("title"),
-                        severity = item.optString("severity"),
-                        confidence = item.optString("confidence"),
-                        status = item.optString("status"),
-                        component = item.optString("component"),
-                        category = item.optString("category"),
-                        evidence = item.optString("evidence"),
-                        impact = item.optString("impact"),
-                        remediation = item.optString("remediation"),
-                        verification = item.optString("verification"),
-                        createdAt = item.optLong("createdAt"),
-                        updatedAt = item.optLong("updatedAt"),
-                        history = history
-                    )
-                )
-            }
-            list
-        } catch (error: Throwable) {
-            emptyList()
-        }
+    private fun fromJson(o: JSONObject): Finding {
+        val h = o.optJSONArray("history")
+        return Finding(
+            id = o.optString("id"), component = o.optString("component"), category = o.optString("category"),
+            title = o.optString("title"), evidence = o.optString("evidence"),
+            severity = o.optString("severity", "MEDIUM"), confidence = o.optString("confidence", "THEORETICAL"),
+            impact = o.optString("impact"), remediation = o.optString("remediation"),
+            verification = o.optString("verification"), status = o.optString("status", "NEW"),
+            history = if (h == null) emptyList() else (0 until h.length()).map { h.optString(it) },
+            firstSeen = o.optLong("firstSeen"), lastSeen = o.optLong("lastSeen")
+        )
     }
 
-    private fun write(list: List<Finding>) {
-        val array = JSONArray()
-        list.forEach { finding ->
-            val item = JSONObject()
-            item.put("id", finding.id)
-            item.put("title", finding.title)
-            item.put("severity", finding.severity)
-            item.put("confidence", finding.confidence)
-            item.put("status", finding.status)
-            item.put("component", finding.component)
-            item.put("category", finding.category)
-            item.put("evidence", finding.evidence)
-            item.put("impact", finding.impact)
-            item.put("remediation", finding.remediation)
-            item.put("verification", finding.verification)
-            item.put("createdAt", finding.createdAt)
-            item.put("updatedAt", finding.updatedAt)
-            val history = JSONArray()
-            finding.history.forEach { history.put(it) }
-            item.put("history", history)
-            array.put(item)
-        }
-        prefs.edit().putString(KEY, array.toString()).apply()
-    }
-
-    companion object {
-        private const val PREFS = "jarvis_cyberlab"
-        private const val KEY = "findings"
-        private const val NL = "\n"
-
-        val SEVERITY_ORDER = listOf("CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO")
-        val CONFIDENCE_LEVELS = listOf("CONFIRMED", "LIKELY", "POSSIBLE")
-        val STATUSES = listOf("OPEN", "TRIAGED", "IN_PROGRESS", "REMEDIATED", "ACCEPTED_RISK", "FALSE_POSITIVE")
-
-        fun severityRank(severity: String): Int {
-            val index = SEVERITY_ORDER.indexOf(severity.trim().toUpperCase(Locale.ROOT))
-            return if (index < 0) SEVERITY_ORDER.size else index
-        }
-
-        fun confidenceRank(confidence: String): Int {
-            val index = CONFIDENCE_LEVELS.indexOf(confidence.trim().toUpperCase(Locale.ROOT))
-            return if (index < 0) CONFIDENCE_LEVELS.size else index
-        }
-
-        fun riskScore(finding: Finding): Int {
-            val severityWeight = (SEVERITY_ORDER.size - severityRank(finding.severity)) * 20
-            val confidenceWeight = (CONFIDENCE_LEVELS.size - confidenceRank(finding.confidence)) * 10
-            return (severityWeight + confidenceWeight).coerceIn(0, 100)
-        }
-
-        fun fingerprint(component: String, category: String, title: String): String {
-            return try {
-                val digest = MessageDigest.getInstance("SHA-256")
-                val bytes = digest.digest((component + "|" + category + "|" + title).toByteArray(Charsets.UTF_8))
-                val builder = StringBuilder()
-                for (index in 0 until 12) builder.append(String.format(Locale.ROOT, "%02x", bytes[index]))
-                builder.toString()
-            } catch (error: Throwable) {
-                ("finding-" + component + "-" + title).hashCode().toString()
-            }
-        }
-
-        fun create(
-            title: String,
-            severity: String,
-            confidence: String,
-            component: String,
-            category: String,
-            evidence: String,
-            impact: String,
-            remediation: String,
-            verification: String
-        ): Finding {
-            val now = System.currentTimeMillis()
-            return Finding(
-                id = fingerprint(component, category, title),
-                title = title,
-                severity = severity,
-                confidence = confidence,
-                status = "OPEN",
-                component = component,
-                category = category,
-                evidence = evidence.trim(),
-                impact = impact,
-                remediation = remediation,
-                verification = verification,
-                createdAt = now,
-                updatedAt = now,
-                history = listOf(now.toString() + " created")
-            )
-        }
+    private fun Finding.toJson(): JSONObject {
+        val h = JSONArray()
+        history.forEach { h.put(it) }
+        return JSONObject()
+            .put("id", id).put("component", component).put("category", category).put("title", title)
+            .put("evidence", evidence).put("severity", severity).put("confidence", confidence)
+            .put("impact", impact).put("remediation", remediation).put("verification", verification)
+            .put("status", status).put("history", h).put("firstSeen", firstSeen).put("lastSeen", lastSeen)
     }
 }

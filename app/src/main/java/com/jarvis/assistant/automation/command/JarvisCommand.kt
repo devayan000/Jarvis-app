@@ -35,4 +35,19 @@ sealed class JarvisCommand {
     data class Decision(val topic: String) : JarvisCommand()
 
     object GoToBackground : JarvisCommand()
+
+    object LockPhone : JarvisCommand()
+
+    // DEV STYLE: mic control + phone shutdown ("mic off", "shutdown my phone")
+    object MicOn : JarvisCommand()
+    object MicOff : JarvisCommand()
+    object ShutdownPhone : JarvisCommand()
+
+    data class ToggleOnGuard(val enable: Boolean) : JarvisCommand()
+
+    // DEV STYLE: owner identity, skill lab and parallel-universe planning
+    data class SetUserName(val name: String) : JarvisCommand()
+    data class SetWakeWord(val name: String) : JarvisCommand()
+    object SkillLab : JarvisCommand()
+    data class PlanGoal(val goal: String) : JarvisCommand()
 }

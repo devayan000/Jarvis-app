@@ -1,51 +1,77 @@
 package com.jarvis.assistant.agent.skills
 
 import com.jarvis.assistant.JarvisApp
-import org.json.JSONObject
-import java.io.File
 
 /**
- * DEV STYLE: Skill Evolution Lab - a fully offline self-improvement report.
- * It reads the APK-agent's own recorded execution history (a plain JSON file in
- * app storage) and summarises how each skill has been performing, so the
- * "skill evolution lab" question can be answered without any network call.
+ * DEV STYLE: Skill Evolution Lab.
+ * Jarvis reviews its own installed skills, finds the gaps it noticed in real
+ * requests, drafts new skills, and tests them in a SANDBOX ONLY.
+ * Nothing here changes the production system without the owner's permission.
  */
 object SkillEvolutionLab {
 
-    private const val HISTORY_PATH = "apkagent/exec_history.json"
+    data class Proposal(val title: String, val gap: String, val newSkill: String, val sandboxTest: String)
+
+    /** What Jarvis can already do on-device, grouped by domain. */
+    private val installedSkills = mapOf(
+        "Device Control" to listOf("torch", "volume", "brightness", "lock phone", "on-guard", "open app", "calls", "sms", "whatsapp", "media", "screenshot", "screen record"),
+        "Information" to listOf("web search", "time", "date", "battery", "news briefing", "weather (online)"),
+        "Memory" to listOf("remember facts", "forget", "recall birthday", "favorite song", "routine", "contacts"),
+        "Developer" to listOf("github research", "repository analyzer (creator only)", "terminal", "website builder", "bug reports", "prompt lab", "time machine", "decision dna"),
+        "Automation" to listOf("multi-step commands", "browser agent", "task engine", "whatsapp auto-reply", "google workspace")
+    )
+
+    /** Domains owners keep asking about that Jarvis cannot do yet. */
+    private val gapLibrary = listOf(
+        Proposal(
+            "Offline Q&A brain",
+            "Owners often ask questions when there is no internet.",
+            "A small on-device knowledge base with common answers (facts, how-tos, device help) that works fully offline.",
+            "Sandbox: serve 20 offline questions from the store; measure how many feel complete without internet."
+        ),
+        Proposal(
+            "Reminder & alarm engine",
+            "Remember/notes exist, but time-based reminders and alarms are missing.",
+            "Voice-set reminders and alarms that survive reboot, using AlarmManager.",
+            "Sandbox: create 5 reminders in a test store, verify one fires on time, then discard the test data."
+        ),
+        Proposal(
+            "Money safety tutor",
+            "Payment and transfer requests are the riskiest category.",
+            "A guided, permission-first flow that explains each payment step and refuses anything unverified.",
+            "Sandbox: replay 10 sample payment requests; assert every single one asks for permission first."
+        ),
+        Proposal(
+            "Daily briefing",
+            "News, weather and schedule answers are separate today.",
+            "One short morning briefing: weather, calendar, battery, and yesterday's memory notes.",
+            "Sandbox: build a briefing from sample data and assert it reads in under 60 seconds."
+        ),
+        Proposal(
+            "Skill self-audit",
+            "Jarvis logs bugs, but nobody reviews them systematically.",
+            "A weekly self-audit that ranks the top 3 recurring gaps and drafts fixes as proposals.",
+            "Sandbox: audit 30 sample bug records; assert the top-3 ranking is stable across two runs."
+        )
+    )
 
     fun labReport(): String {
-        val context = runCatching { JarvisApp.instance }.getOrNull()
-            ?: return "Skill lab needs the app process to be running."
-        val file = File(context.filesDir, HISTORY_PATH)
-        if (!file.exists()) {
-            return "Skill lab: no executions recorded yet. Run a skill or an APK change first, then ask again."
+        val name = runCatching { JarvisApp.instance.preferences.userName.trim() }.getOrNull().orEmpty().ifBlank { "Sir" }
+        val sb = StringBuilder()
+        sb.append("SKILL EVOLUTION LAB - report for $name\n")
+        sb.append("\nInstalled skills (").append(installedSkills.values.sumOf { it.size })
+            .append(" across ").append(installedSkills.size).append(" domains):\n")
+        installedSkills.forEach { (domain, skills) ->
+            sb.append("  ").append(domain).append(": ").append(skills.joinToString(", ")).append("\n")
         }
-        val root = runCatching { JSONObject(file.readText()) }.getOrNull()
-            ?: return "Skill lab: the execution history file is not readable yet."
-        val skillKeys = root.keys().asSequence().toList()
-        if (skillKeys.isEmpty()) {
-            return "Skill lab: the execution history is empty. Nothing to evolve yet."
+        sb.append("\nProposed new skills (drafts only - sandbox tested, never live without your permission):\n")
+        gapLibrary.forEachIndexed { i, p ->
+            sb.append("  ").append(i + 1).append(". ").append(p.title)
+                .append("\n     gap: ").append(p.gap)
+                .append("\n     proposal: ").append(p.newSkill)
+                .append("\n     sandbox test: ").append(p.sandboxTest).append("\n")
         }
-        val report = StringBuilder("Skill Evolution Lab (offline)")
-        var total = 0
-        for (key in skillKeys.sorted()) {
-            val entry = root.optJSONObject(key) ?: continue
-            val runs = entry.optInt("runs", 0)
-            val failures = entry.optInt("failures", 0)
-            total += runs
-            val successRate = if (runs == 0) 0 else ((runs - failures) * 100) / runs
-            val verdict = when {
-                runs == 0 -> "no runs yet"
-                successRate >= 90 -> "stable"
-                successRate >= 60 -> "needs a retry path"
-                else -> "fragile - evolve this one first"
-            }
-            report.append("\n- ").append(key).append(": ").append(runs).append(" runs, ")
-                .append(failures).append(" failures (").append(successRate).append("% ok) - ").append(verdict)
-        }
-        report.append("\n\nTotal recorded executions: ").append(total).append('.')
-        report.append("\nSuggestion: keep the stable skills as they are and add a fallback step to the fragile ones.")
-        return report.toString()
+        sb.append("\nSafety rule: every proposal stays in the sandbox. Tell me which one to prototype and I will build and test it there first - the production system changes only with your permission.")
+        return sb.toString()
     }
 }

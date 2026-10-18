@@ -2,7 +2,6 @@ package com.jarvis.assistant.apkagent
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.content.Intent
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -36,18 +35,7 @@ class ApkAgentActivity : Activity() {
     private lateinit var sendButton: Button
     private lateinit var statusLine: TextView
 
-    private val pickApkRequest = 4212
-
-    private fun launchApkPicker() {
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-        startActivityForResult(intent, pickApkRequest)
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != pickApkRequest) return
-        val uri = data?.data
+    private val pickApk = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) handlePicked(uri) else statusLine.setText("Nothing selected.")
     }
 
@@ -85,7 +73,7 @@ class ApkAgentActivity : Activity() {
         root.addView(statusLine)
 
         root.addView(pillButton("ANALYZE APK (PICK A FILE)", 0xFF6C5CE7.toInt()) {
-            launchApkPicker()
+            pickApk.launch(arrayOf("*/*"))
         })
         root.addView(pillButton("SKILL REGISTRY", 0xFF1C2436.toInt()) { showSkills() })
 
@@ -94,7 +82,7 @@ class ApkAgentActivity : Activity() {
             typeface = Typeface.MONOSPACE
             setTextColor(0xFFCBD5F0.toInt())
             setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = GradientDrawable().apply { setColor(0xFF101828.toInt()); cornerRadius = dp(14f).toFloat() }
+            background = GradientDrawable().apply { setColor(0xFF101828.toInt()); cornerRadius = dp(14f) }
             visibility = View.GONE
         }
         val reportScroll = ScrollView(this)
@@ -114,7 +102,7 @@ class ApkAgentActivity : Activity() {
             setHintTextColor(0xFF5B6B8C.toInt())
             textSize = 12.5f
             background = GradientDrawable().apply {
-                setColor(0xFF101828.toInt()); cornerRadius = dp(12f).toFloat()
+                setColor(0xFF101828.toInt()); cornerRadius = dp(12f)
                 setStroke(dp(1), 0xFF24304A.toInt())
             }
             setPadding(dp(12), dp(10), dp(12), dp(10))
@@ -178,7 +166,7 @@ class ApkAgentActivity : Activity() {
         textSize = 12.5f
         typeface = Typeface.DEFAULT_BOLD
         setTextColor(0xFFFFFFFF.toInt())
-        background = GradientDrawable().apply { setColor(color); cornerRadius = dp(999f).toFloat() }
+        background = GradientDrawable().apply { setColor(color); cornerRadius = dp(999f) }
         setPadding(dp(18), dp(10), dp(18), dp(10))
         setOnClickListener { onClick() }
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) }

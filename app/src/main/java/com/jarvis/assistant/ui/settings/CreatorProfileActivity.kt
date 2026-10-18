@@ -26,6 +26,30 @@ class CreatorProfileActivity : AppCompatActivity() {
         setContentView(binding.root)
         ThemeManager.applyDynamicBackground(binding.root)
 
+        // DEV STYLE: creator-only repository analyzer (visible only with the creator key)
+        if (CreatorAuthenticationService.isCreator(this)) {
+            val scroll = (0 until binding.root.childCount)
+                .map { binding.root.getChildAt(it) }
+                .filterIsInstance<android.widget.ScrollView>()
+                .firstOrNull()
+            val column = scroll?.getChildAt(0) as? android.widget.LinearLayout
+            if (column != null) {
+                val analyzerButton = MaterialButton(this)
+                analyzerButton.text = "REPOSITORY ANALYZER - paste a GitHub link, I analyze the full code"
+                com.jarvis.assistant.util.PremiumUi.premiumButton(analyzerButton)
+                analyzerButton.isAllCaps = false
+                analyzerButton.setOnClickListener {
+                    startActivity(Intent(this, com.jarvis.assistant.developer.CreatorRepoActivity::class.java))
+                }
+                val lp = android.widget.LinearLayout.LayoutParams(
+                    android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+                lp.topMargin = (20 * resources.displayMetrics.density).toInt()
+                column.addView(analyzerButton, 0, lp)
+            }
+        }
+
         binding.tvCreatorName.text = OwnerProfile.CREATOR_NAME
         binding.tvCreatorAlias.text = "${OwnerProfile.CREATOR_ALIAS} • ${OwnerProfile.BRAND}"
         binding.tvCreatorTagline.text =
@@ -108,6 +132,7 @@ class CreatorProfileActivity : AppCompatActivity() {
             card.addView(keyInput)
             card.addView(MaterialButton(this).apply {
                 text = "Verify creator key"
+                com.jarvis.assistant.util.PremiumUi.premiumButton(this)
                 setOnClickListener {
                     if (CreatorAuthenticationService.verify(this@CreatorProfileActivity, keyInput.text.toString().trim())) {
                         Toast.makeText(this@CreatorProfileActivity, "Creator verified - bug console unlocked.", Toast.LENGTH_LONG).show()
@@ -127,6 +152,7 @@ class CreatorProfileActivity : AppCompatActivity() {
             })
             card.addView(MaterialButton(this).apply {
                 text = "View bugs, errors & improvements"
+                com.jarvis.assistant.util.PremiumUi.premiumButton(this)
                 setOnClickListener {
                     if (bugs.isEmpty()) {
                         Toast.makeText(this@CreatorProfileActivity, "No bugs detected yet.", Toast.LENGTH_SHORT).show()

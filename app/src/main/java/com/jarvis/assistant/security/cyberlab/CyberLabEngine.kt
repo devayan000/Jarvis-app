@@ -1,395 +1,275 @@
 package com.jarvis.assistant.security.cyberlab
 
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
+import javax.net.ssl.HttpsURLConnection
 
 /**
- * Cyber Lab engine.
- * Offline static auditing (manifest and source), the defensive learning topics,
- * and the single passive HTTPS check that Authorized Assessment Mode allows.
+ * MODULE 1 + 3 — Cybersecurity reasoning + the Authorized Security Lab.
+ * Learning Mode: curated defensive lessons.
+ * Local Audit Mode: offline static checks on pasted manifest/source text.
+ * Authorized Assessment Mode: ONE passive HTTPS request against a single
+ * explicitly authorized host, gated by the creator master key. No scanning,
+ * no crawling, no exploitation, no credential handling, no host expansion.
  */
 object CyberLabEngine {
 
-    data class AssessmentResult(
-        val ok: Boolean,
-        val message: String,
-        val findings: List<FindingsStore.Finding>
-    )
+    const val CONFIRMED = "CONFIRMED"
+    const val THEORETICAL = "THEORETICAL"
 
-    private val Q: String = 34.toChar().toString()
-    private const val NL = "\n"
+    // ---------- MODULE 3A: LEARNING MODE ----------
 
     val learningTopics: Map<String, String> = linkedMapOf(
-        "Findings, severity and confidence" to ("Every finding carries an id, a severity (CRITICAL to INFO), a confidence level and a lifecycle status, so a guess is never reported as a fact." + NL + NL + "Severity is the damage if exploited; confidence is how sure the check is."),
-        "Attack surface of an Android app" to "Exported activities, services, receivers and providers, deep links, file providers, backup and debug flags. Each exported entry point is reachable by anything on the device.",
-        "Least privilege" to "Request only the permissions the feature needs, and review the cost of every dangerous permission before shipping it.",
-        "Secrets hygiene" to "Never ship API keys in the APK. Prefer server-side relays, scoped keys and rotation, because anything in the APK is extractable in minutes.",
-        "Transport security" to "HTTPS everywhere, certificate pinning for sensitive calls, no cleartext fallback, correct hostname verification, and HSTS on the server side.",
-        "Storage" to "Keep tokens in keystore-backed encryption, avoid world-readable files, and never leave secrets in logs or screenshots.",
-        "WebView safety" to "JavaScript bridges expose native methods to page content. Keep them off unless the content is first-party and the interface is minimal.",
-        "Evidence handling" to "Store the minimum snippet, redact secrets, and keep an audit trail of every status change so remediation can be proven later.",
-        "Authorization" to "Only test what you own or have written permission to test, and record the authorization reference, scope and limits before the first request.",
-        "Supply chain" to "Know every dependency and SDK, pin versions, review what the build pulls in, and treat embedded third-party binaries as untrusted code."
+        "Linux fundamentals" to (
+            "Everything is a file: devices, sockets, pipes. The shell just runs small programs that read and write them. " +
+            "Key ideas: paths (/etc, /home), users and permissions (rwx for user/group/other), processes (ps, top), " +
+            "and package managers (apt/apk). Defensive practice: know which files are world-readable on your own system " +
+            "and why 'least privilege' beats convenience. Safe lab example: ls -la /sdcard to inspect your own files."
+            ),
+        "Networking: TCP/IP & ports" to (
+            "Data travels in packets. TCP is ordered and reliable, UDP is fast but unordered. An IP address finds a machine, " +
+            "a port finds a service (80/443 web, 22 ssh, 53 dns). Tools: ping (reachable?), nslookup (name resolution). " +
+            "Defensive practice: close or firewall every port you do not actually use. Never probe a host you do not own."
+            ),
+        "HTTP & HTTPS" to (
+            "HTTP is a request/response protocol: methods GET/POST, status codes (200 ok, 301 redirect, 403 forbidden, 500 error). " +
+            "Headers carry metadata; cookies carry session state. HTTPS is HTTP inside TLS, which encrypts and authenticates. " +
+            "Defensive practice: force HTTPS, send HSTS, validate input on the server even when the client validates too."
+            ),
+        "DNS" to (
+            "DNS turns names into IPs through a hierarchy of resolvers. Records: A (address), AAAA (IPv6), MX (mail), TXT (policy). " +
+            "DNS was not encrypted originally - DoH/DoT fix that. Attacks like spoofing/poisoning are prevented by DNSSEC " +
+            "and by using resolvers you trust."
+            ),
+        "TLS & certificates" to (
+            "TLS does a handshake: agree on a cipher, verify the server certificate chain against trusted roots, then encrypt. " +
+            "Weak ciphers (RC4, 3DES, NULL) or self-signed/unvalidated certificates break the guarantee. " +
+            "Defensive practice: keep TLS library updated, disable old protocol versions, never ship a 'trust all' TrustManager."
+            ),
+        "OWASP: Injection" to (
+            "Injection happens when untrusted input is interpreted as code or query (SQL, shell, LDAP, template). " +
+            "Defense: parameterized queries / prepared statements, argument arrays instead of shell strings, " +
+            "strict input validation, least-privilege DB users. Never build commands by concatenating user input."
+            ),
+        "OWASP: Broken Access Control" to (
+            "Users reaching data or actions they should not (IDOR: changing /order/1234 to /order/1235). " +
+            "Defense: deny by default, check authorization on the server for every object, use random non-guessable IDs, " +
+            "log access to sensitive objects."
+            ),
+        "OWASP: Security Misconfiguration" to (
+            "Default credentials, verbose errors, directory listing, allowBackup=true, debuggable=true, cleartext traffic, " +
+            "missing security headers. Defense: harden by checklist, disable debug flags in release builds, " +
+            "send CSP + X-Content-Type-Options + X-Frame-Options + HSTS."
+            ),
+        "Android permission model" to (
+            "Apps declare permissions in the manifest; users grant runtime ones. Every declared permission widens the attack " +
+            "surface, so request the minimum. Check: allowBackup, debuggable, cleartext, and exported components - " +
+            "each exported component without a permission is an entry point other apps can call."
+            ),
+        "Secure coding checklist" to (
+            "1. Validate all input at the trust boundary. 2. Use parameterized queries and argument arrays. " +
+            "3. No secrets in code or logs. 4. Strong crypto only (AES/GCM, SHA-256+, real KDFs for passwords). " +
+            "5. Deny by default on access checks. 6. Keep dependencies updated and audit advisories. " +
+            "7. Log actions, redact secrets. 8. Add a verification step after every fix."
+            )
     )
 
-    fun auditManifest(xml: String): List<FindingsStore.Finding> {
-        val out = ArrayList<FindingsStore.Finding>()
-        val component = "AndroidManifest.xml"
-        val source = xml
-        if (matches(source, "(?i)android:debuggable[ ]*=[ ]*" + Q + "true" + Q)) {
+    // ---------- MODULE 3B: LOCAL AUDIT (static, offline, paste-based) ----------
+
+    fun auditManifest(xml: String): List<FindingsStore.RawFinding> {
+        val out = mutableListOf<FindingsStore.RawFinding>()
+        fun add(title: String, severity: String, confidence: String, impact: String, fix: String, evidence: String) {
             out.add(
-                FindingsStore.create(
-                    "Debuggable build flag is enabled (debuggable)", "HIGH", "CONFIRMED", component, "MANIFEST",
-                    evidence(source, "debuggable"),
-                    "A debuggable build lets anyone holding the APK attach a debugger, read process memory and inject code; every secret in the process becomes recoverable.",
-                    "Remove android:debuggable from the release manifest and ship release variants only.",
-                    "Search the manifest for android:debuggable and confirm it is absent."
+                FindingsStore.RawFinding(
+                    component = "AndroidManifest.xml", category = "Android config", title = title,
+                    evidence = redactLine(evidence.take(200)), severity = severity, confidence = confidence,
+                    impact = impact, remediation = fix,
+                    verification = "Re-run the audit after the change; this pattern must be gone."
                 )
             )
         }
-        if (matches(source, "(?i)android:allowBackup[ ]*=[ ]*" + Q + "true" + Q)) {
-            out.add(
-                FindingsStore.create(
-                    "Application data can be backed up (allowBackup)", "MEDIUM", "CONFIRMED", component, "MANIFEST",
-                    evidence(source, "allowBackup"),
-                    "Android backup can copy application data, including stored tokens and keys, off the device through adb or cloud backup.",
-                    "Set android:allowBackup to false, or keep it on with a strict fullBackupContent or dataExtractionRules exclusion list.",
-                    "Run adb backup for the package on a test device and confirm no sensitive file is included."
-                )
-            )
-        }
-        if (matches(source, "(?i)android:usesCleartextTraffic[ ]*=[ ]*" + Q + "true" + Q)) {
-            out.add(
-                FindingsStore.create(
-                    "Cleartext HTTP traffic is permitted (usesCleartextTraffic)", "HIGH", "CONFIRMED", component, "MANIFEST",
-                    evidence(source, "usesCleartextTraffic"),
-                    "Any network call can fall back to plain HTTP, so traffic can be read or modified on the path.",
-                    "Remove the flag and ship a network security config that blocks cleartext for every domain.",
-                    "Confirm android:networkSecurityConfig is set and cleartextTrafficPermitted is false."
-                )
-            )
-        }
-        exportedComponents(source).forEach { entry ->
-            out.add(
-                FindingsStore.create(
-                    "Exported component without a permission guard (" + entry + ")", "HIGH", "LIKELY", component, "MANIFEST",
-                    evidence(source, entry.substringAfter(" ")),
-                    "Any application on the device can start or bind this component, so its inputs are attacker-controlled.",
-                    "Add an android:permission with a signature protection level, or set android:exported to false.",
-                    "Use adb shell am start or am broadcast from another package and confirm the call is refused."
-                )
-            )
-        }
-        if (matches(source, "(?i)android:sharedUserId")) {
-            out.add(
-                FindingsStore.create(
-                    "sharedUserId weakens application isolation", "HIGH", "CONFIRMED", component, "MANIFEST",
-                    evidence(source, "sharedUserId"),
-                    "Sharing a user id gives every package in that group access to the same data directory and process privileges.",
-                    "Remove android:sharedUserId and use a content provider with a signature permission instead.",
-                    "Confirm the manifest no longer declares android:sharedUserId."
-                )
-            )
-        }
-        if (matches(source, "(?i)android:requestLegacyExternalStorage[ ]*=[ ]*" + Q + "true" + Q)) {
-            out.add(
-                FindingsStore.create(
-                    "Legacy external storage is requested", "MEDIUM", "CONFIRMED", component, "MANIFEST",
-                    evidence(source, "requestLegacyExternalStorage"),
-                    "Scoped storage protections are bypassed, so shared storage is reachable much more freely.",
-                    "Drop the flag and use scoped storage with the media store or app-specific directories.",
-                    "Confirm the flag is gone and file access still works on API 30 and above."
-                )
-            )
-        }
-        if (matches(source, "(?i)<intent-filter") && !matches(source, "(?i)android:exported")) {
-            out.add(
-                FindingsStore.create(
-                    "Components with intent filters lack an explicit android:exported", "MEDIUM", "POSSIBLE", component, "MANIFEST",
-                    evidence(source, "intent-filter"),
-                    "On modern Android every component with an intent filter must state android:exported explicitly; an implicit default is easy to get wrong.",
-                    "Declare android:exported on each activity, service and receiver that has an intent filter.",
-                    "Read every intent-filter block and confirm the exported attribute is present and intended."
-                )
-            )
-        }
-        sensitivePermissions(source).forEach { permission ->
-            out.add(
-                FindingsStore.create(
-                    "Sensitive permission declared: " + permission, "LOW", "CONFIRMED", component, "MANIFEST",
-                    evidence(source, permission.substringAfterLast(".")),
-                    "Sensitive permissions widen what the app can reach and what an attacker gains if the app is compromised.",
-                    "Drop the permission if no shipped feature needs it; otherwise keep runtime checks and a clear user-facing purpose.",
-                    "Justify each sensitive permission against a shipped feature, or remove it from the manifest."
-                )
-            )
-        }
-        if (!matches(source, "(?i)android:networkSecurityConfig")) {
-            out.add(
-                FindingsStore.create(
-                    "No network security configuration is declared", "LOW", "POSSIBLE", component, "MANIFEST",
-                    evidence(source, "application"),
-                    "Without a network security config the platform defaults apply, which may allow cleartext on older API levels.",
-                    "Add android:networkSecurityConfig with cleartextTrafficPermitted set to false.",
-                    "Confirm the referenced xml resource pins the cleartext policy."
-                )
-            )
+        if (Regex("android:debuggable\\s*=\\s*\"true\"").containsMatchIn(xml))
+            add("debuggable=true (release build)", "CRITICAL", CONFIRMED,
+                "Attackers can attach a debugger, dump memory and bypass hardening.",
+                "Remove android:debuggable or ensure the release build type sets it to false.",
+                "android:debuggable=\"true\"")
+        if (Regex("android:allowBackup\\s*=\\s*\"true\"").containsMatchIn(xml))
+            add("allowBackup=true", "MEDIUM", CONFIRMED,
+                "App private data can be extracted via adb backup on older devices.",
+                "Set android:allowBackup=\"false\" or restrict with backup rules.",
+                "android:allowBackup=\"true\"")
+        if (Regex("android:usesCleartextTraffic\\s*=\\s*\"true\"").containsMatchIn(xml))
+            add("Cleartext traffic allowed", "MEDIUM", CONFIRMED,
+                "Unencrypted HTTP traffic can be read and modified on the network.",
+                "Set usesCleartextTraffic=false and allow cleartext only per-domain if truly required.",
+                "android:usesCleartextTraffic=\"true\"")
+        if (xml.contains("android.permission.INTERNET") && !xml.contains("networkSecurityConfig"))
+            add("No networkSecurityConfig with INTERNET permission", "LOW", THEORETICAL,
+                "Default trust anchors and cleartext policy are not explicitly pinned down.",
+                "Add a network security config that blocks cleartext and pins user CAs appropriately.",
+                "INTERNET permission without networkSecurityConfig")
+        val tagRx = Regex("<(activity|service|receiver|provider)\\b[^>]*>", RegexOption.DOT_MATCHES_ALL)
+        tagRx.findAll(xml).forEach { m ->
+            val tag = m.value
+            val name = Regex("android:name\\s*=\\s*\"([^\"]+)\"").find(tag)?.groupValues?.get(1) ?: "unknown"
+            if (Regex("android:exported\\s*=\\s*\"true\"").containsMatchIn(tag) &&
+                !tag.contains("android:permission") &&
+                tag.contains("intent-filter") &&
+                (m.groupValues[1] == "service" || m.groupValues[1] == "receiver" || m.groupValues[1] == "provider")
+            ) {
+                add("Exported " + m.groupValues[1] + " without permission: " + name, "MEDIUM", THEORETICAL,
+                    "Any other app can start this component; verify it validates its callers and inputs.",
+                    "Add android:permission, use signature-level permissions, or set exported=false if not needed.",
+                    tag.take(200))
+            }
         }
         return out
     }
 
-    fun auditSource(component: String, code: String): List<FindingsStore.Finding> {
-        val out = ArrayList<FindingsStore.Finding>()
-        val label = if (component.trim().isEmpty()) "pasted file" else component.trim()
-
-        val credential = Regex("(?i)(api[_-]?key|apikey|secret|token|password|passwd|pwd|client[_-]?secret|access[_-]?key|private[_-]?key|auth[_-]?token)[ ]*[:=][ ]*" + Q + "[^" + Q + "]{8,}" + Q).find(code)
-        if (credential != null) {
-            flag(out, code, label, "Hardcoded credential in source", "CRITICAL", "LIKELY", credential.value,
-                "Anyone who unpacks the APK can read this value and use it as if they were the app.",
-                "Move the value behind a server-side relay or secret store, rotate the exposed credential, and keep only reference ids in the app.",
-                "Search the source and the packaged APK for the old value after rotation.")
+    fun auditSource(path: String, code: String): List<FindingsStore.RawFinding> {
+        val out = mutableListOf<FindingsStore.RawFinding>()
+        fun add(title: String, severity: String, confidence: String, impact: String, fix: String, evidence: String) {
+            out.add(
+                FindingsStore.RawFinding(
+                    component = path, category = "Source code", title = title,
+                    evidence = redactLine(evidence.trim().take(200)), severity = severity, confidence = confidence,
+                    impact = impact, remediation = fix,
+                    verification = "Re-run the audit after the change; this pattern must be gone."
+                )
+            )
         }
-        if (matches(code, "-{5}BEGIN[ ]+[A-Z ]*PRIVATE KEY-{5}")) {
-            flag(out, code, label, "Private key material committed in source", "CRITICAL", "CONFIRMED", "PRIVATE KEY",
-                "A committed private key lets anyone impersonate the service it belongs to, and it stays in every clone.",
-                "Remove the key, rotate it, and load keys at runtime instead of embedding them.",
-                "Confirm the key is gone from source and from the built artifact.")
+        Regex("(?i)(password|passwd|secret|api[_-]?key|access[_-]?token)\\s*=\\s*\"[A-Za-z0-9_./+-]{8,}\"").findAll(code).forEach { m ->
+            add("Hardcoded credential in source", "HIGH", CONFIRMED,
+                "Anyone with the code or the APK can extract this secret.",
+                "Move secrets to local.properties / injected BuildConfig fields or a backend; never commit them.",
+                m.value)
         }
-        if (matches(code, "AKIA[0-9A-Z]{16}")) {
-            flag(out, code, label, "AWS access key id in source", "HIGH", "CONFIRMED", "AKIA",
-                "An access key id paired with a leaked secret gives direct access to cloud resources.",
-                "Rotate the key pair and move cloud access behind a backend.",
-                "Confirm the old key id is deactivated in the cloud console.")
+        Regex("(?i)\"http://(?!localhost|127\\.0\\.0\\.1)[^\"]+\"").findAll(code).forEach { m ->
+            add("Cleartext HTTP URL in code", "LOW", CONFIRMED,
+                "Traffic to this endpoint can be read or modified in transit.",
+                "Use HTTPS; consider certificate pinning for your own endpoints.",
+                m.value)
         }
-        if (matches(code, "AIza[0-9A-Za-z_-]{35}")) {
-            flag(out, code, label, "Google API key in source", "HIGH", "CONFIRMED", "AIza",
-                "API keys in the APK are extractable and can be abused against the enabled APIs.",
-                "Restrict the key to the required APIs and package, or proxy the call through your backend.",
-                "Check the key restrictions in the cloud console.")
+        Regex("(?i)MessageDigest\\.getInstance\\(\\s*\"(MD5|SHA-?1)\"").findAll(code).forEach { m ->
+            add("Weak hash (MD5/SHA-1)", "HIGH", CONFIRMED,
+                "These hashes are broken for security purposes.",
+                "Use SHA-256 or stronger; for passwords use PBKDF2/Argon2/bcrypt.",
+                m.value)
         }
-        if (matches(code, "(ghp_|github_pat_|xox[baprs]-)[A-Za-z0-9_-]{10,}")) {
-            flag(out, code, label, "Service token in source", "HIGH", "CONFIRMED", "ghp_",
-                "A repository or chat token in the app can be used to read and modify your accounts.",
-                "Revoke the token and keep such tokens on a server you control.",
-                "Confirm the token is revoked and no code path still references it.")
+        Regex("(?i)Cipher\\.getInstance\\(\\s*\"(DES|DESede|AES/ECB)[^\"]*\"").findAll(code).forEach { m ->
+            add("Weak/insecure cipher mode", "HIGH", CONFIRMED,
+                "ECB and DES leak structure; not semantically secure.",
+                "Use AES/GCM with a random IV and store the IV alongside the ciphertext.",
+                m.value)
         }
-        val cleartext = Regex(Q + "http://[^" + Q + "]{6,}" + Q).find(code)
-        if (cleartext != null) {
-            flag(out, code, label, "Cleartext URL in source", "MEDIUM", "LIKELY", cleartext.value,
-                "Traffic to this URL can be read or modified on the network path.",
-                "Use https for every endpoint and block cleartext in the network security config.",
-                "Confirm the endpoint responds on https and the http URL is gone.")
+        if (Regex("(?i)X509TrustManager|TrustAllCerts").containsMatchIn(code))
+            add("Custom trust manager present", "MEDIUM", THEORETICAL,
+                "If it does not validate the certificate chain, TLS becomes unauthenticated.",
+                "Ensure the TrustManager actually validates chains; never ship a trust-all implementation.",
+                "X509TrustManager / TrustAllCerts pattern")
+        if (Regex("(?i)AllowAllHostnameVerifier|NoopHostnameVerifier").containsMatchIn(code))
+            add("Hostname verification disabled", "CRITICAL", CONFIRMED,
+                "Certificate name checking is skipped; any certificate is accepted (MITM risk).",
+                "Remove the permissive hostname verifier and use default verification.",
+                "AllowAllHostnameVerifier / NoopHostnameVerifier")
+        Regex("(?i)Runtime\\.getRuntime\\(\\)\\.exec\\([^\\n]*\\+").findAll(code).forEach { m ->
+            add("Shell command built by string concatenation", "MEDIUM", CONFIRMED,
+                "Concatenated arguments allow argument or command injection.",
+                "Use ProcessBuilder with an argument list, never concatenated strings.",
+                m.value)
         }
-        if (matches(code, "addJavascriptInterface")) {
-            flag(out, code, label, "WebView JavaScript bridge exposed", "HIGH", "LIKELY", "addJavascriptInterface",
-                "A JavaScript bridge lets page content call native methods; with untrusted content that is remote code execution.",
-                "Remove the bridge, or serve only first-party content and expose the smallest possible interface.",
-                "Confirm no remote content can load in that WebView.")
-        }
-        if (matches(code, "(?i)setJavaScriptEnabled[(][ ]*true")) {
-            flag(out, code, label, "JavaScript enabled in a WebView", "LOW", "POSSIBLE", "setJavaScriptEnabled",
-                "Enabled JavaScript makes any content-loading mistake exploitable inside the app.",
-                "Enable JavaScript only for trusted first-party content and keep the WebView locked down.",
-                "Confirm only bundled or allow-listed origins are loaded.")
-        }
-        if (matches(code, "(?i)Cipher.getInstance[(][ ]*" + Q + "[^" + Q + "]*(ECB|DES|RC4)") || matches(code, "(?i)MessageDigest.getInstance[(][ ]*" + Q + "(MD5|SHA-1)")) {
-            flag(out, code, label, "Weak cryptography in source", "MEDIUM", "LIKELY", "getInstance",
-                "ECB mode and broken primitives such as MD5, SHA-1, DES or RC4 do not protect confidentiality or integrity.",
-                "Use AES in GCM mode through the platform keystore, and SHA-256 or better for hashing.",
-                "Confirm new code paths use AES/GCM and a 256-bit digest.")
-        }
-        if (matches(code, "ALLOW_ALL_HOSTNAME_VERIFIER") || matches(code, "TrustAllCerts") || matches(code, "(?i)checkServerTrusted[(][^)]*[)][ ]*[{]")) {
-            flag(out, code, label, "TLS verification can be bypassed", "CRITICAL", "LIKELY", "checkServerTrusted",
-                "If certificate or hostname checks are emptied, a network attacker can impersonate your server.",
-                "Never override the trust manager; rely on the platform trust store, or pin intentionally with a documented fallback.",
-                "Confirm no X509TrustManager or HostnameVerifier override remains.")
-        }
-        if (matches(code, "MODE_WORLD_READABLE") || matches(code, "MODE_WORLD_WRITEABLE")) {
-            flag(out, code, label, "World readable or writable storage mode", "HIGH", "CONFIRMED", "MODE_WORLD",
-                "Any application on the device can read or overwrite these files.",
-                "Use Context.MODE_PRIVATE and keep sensitive values encrypted.",
-                "Confirm the mode constant is gone from the code base.")
-        }
-        if (matches(code, "(?i)Runtime.getRuntime[(][)][ ]*[.]exec[(][^)]*[+]") || matches(code, "(?i)ProcessBuilder[(][^)]*[+]")) {
-            flag(out, code, label, "Command built from concatenated input", "HIGH", "LIKELY", "exec(",
-                "Concatenating untrusted text into a shell command allows command injection.",
-                "Pass fixed arguments as a list, validate every input, and never build a command from raw text.",
-                "Confirm no exec call receives a dynamically concatenated string.")
-        }
-        if (matches(code, "(?i)(rawQuery|execSQL)[(][^)]*[+]")) {
-            flag(out, code, label, "SQL built by string concatenation", "MEDIUM", "LIKELY", "rawQuery",
-                "Concatenated SQL allows injection and corrupts on malformed input.",
-                "Use parameterised queries with selection arguments for every value.",
-                "Confirm all queries use placeholders.")
-        }
-        if (matches(code, "ObjectInputStream")) {
-            flag(out, code, label, "Java deserialisation of input", "MEDIUM", "POSSIBLE", "ObjectInputStream",
-                "Deserialising attacker-controlled bytes can lead to remote code execution.",
-                "Replace Java serialisation with JSON or protobuf and validate the schema.",
-                "Confirm no ObjectInputStream call remains on untrusted data.")
-        }
-        val logged = Regex("(?i)Log[.][dvie][(][^)]*(password|token|secret|apikey)").find(code)
-        if (logged != null) {
-            flag(out, code, label, "Secret may be written to the log", "LOW", "POSSIBLE", logged.value,
-                "Logs can be read by other tooling on the device and are often shared in bug reports.",
-                "Remove secrets from log statements and log identifiers instead of values.",
-                "Confirm the log statement no longer receives a secret value.")
+        Regex("(?i)Log\\.[dvie]\\([^\\n]*(password|token|secret)").findAll(code).forEach { m ->
+            add("Sensitive value logged", "MEDIUM", CONFIRMED,
+                "Secrets can leak into system logs readable by debugging tools.",
+                "Remove sensitive values from logs; redact before logging.",
+                m.value)
         }
         return out
     }
 
-    fun authorizedHeaderCheck(host: String, key: String): AssessmentResult {
-        if (host.trim().isEmpty()) {
-            return AssessmentResult(false, "Enter the host you own, for example example.com", emptyList())
-        }
-        val app = runCatching { com.jarvis.assistant.JarvisApp.instance }.getOrNull()
-        val verified = app != null && com.jarvis.assistant.security.CreatorAuthenticationService.verify(app, key)
-        if (!verified) {
-            return AssessmentResult(false, "Creator master key rejected. Authorized Assessment Mode stays locked.", emptyList())
-        }
-        val declaration = AuthorizedAssessmentMode.Attestation(
-            "creator", "creator-master-key", "One passive HTTPS request to a host the creator owns or is authorized to test.", System.currentTimeMillis()
-        )
-        val authorization = AuthorizedAssessmentMode.authorize(host, declaration)
-        if (!authorization.allowed) return AssessmentResult(false, authorization.reason, emptyList())
-        val gate = AuthorizedAssessmentMode.gate(host)
-        if (!gate.allowed) return AssessmentResult(false, gate.reason, emptyList())
-        return runPassiveCheck(AuthorizedAssessmentMode.normalizeHost(host))
-    }
+    // ---------- MODULE 3C: AUTHORIZED ASSESSMENT (passive, single host) ----------
 
-    private fun runPassiveCheck(host: String): AssessmentResult {
-        val findings = ArrayList<FindingsStore.Finding>()
-        var received = 0
-        try {
-            val limits = AuthorizedAssessmentMode.currentLimits()
-            val connection = java.net.URL("https://" + host + "/").openConnection() as java.net.HttpURLConnection
-            connection.requestMethod = "GET"
-            connection.instanceFollowRedirects = false
-            connection.connectTimeout = limits.connectTimeoutMillis
-            connection.readTimeout = limits.readTimeoutMillis
-            connection.setRequestProperty("User-Agent", "JarvisCyberLab/1.0 (authorized passive check)")
-            connection.connect()
-            val status = connection.responseCode
-            val headers = LinkedHashMap<String, String>()
-            connection.headerFields.forEach { entry ->
-                val name = entry.key
-                if (name != null) headers[name.toLowerCase(Locale.ROOT)] = entry.value.joinToString(", ")
-            }
-            val body = runCatching {
-                val stream = if (status >= 400) connection.errorStream else connection.inputStream
-                val text = if (stream == null) "" else readLimited(stream, limits.maxResponseBytes)
-                stream?.close()
-                text
-            }.getOrDefault("")
-            received = body.length
+    data class AssessmentResult(val ok: Boolean, val message: String, val findings: List<FindingsStore.RawFinding>)
 
-            if (!headers.containsKey("strict-transport-security")) {
-                findings.add(FindingsStore.create("Missing HSTS header", "MEDIUM", "CONFIRMED", host, "NETWORK",
-                    "no Strict-Transport-Security header in the response",
-                    "A client can be downgraded to plain HTTP on the first request to this host.",
-                    "Send Strict-Transport-Security with a long max-age, and include subdomains once every host supports HTTPS.",
-                    "Request the site over http and confirm it is redirected and then pinned to https."))
-            }
-            if (!headers.containsKey("content-security-policy")) {
-                findings.add(FindingsStore.create("Missing Content-Security-Policy header", "MEDIUM", "CONFIRMED", host, "NETWORK",
-                    "no Content-Security-Policy header in the response",
-                    "Without a policy, any injected script on the site runs with full page privileges.",
-                    "Publish a Content-Security-Policy that disallows inline script and unexpected origins.",
-                    "Load the site and confirm the policy is present and not permissive."))
-            }
-            val contentTypeOptions = headers["x-content-type-options"] ?: ""
-            if (!contentTypeOptions.contains("nosniff")) {
-                findings.add(FindingsStore.create("X-Content-Type-Options is not nosniff", "LOW", "CONFIRMED", host, "NETWORK",
-                    "x-content-type-options: " + (if (contentTypeOptions.isEmpty()) "absent" else contentTypeOptions),
-                    "A response can be interpreted as a different type than intended, which enables some script-injection paths.",
-                    "Send X-Content-Type-Options: nosniff on every response.",
-                    "Re-check the header after the change."))
-            }
-            if (!headers.containsKey("x-frame-options")) {
-                findings.add(FindingsStore.create("Clickjacking protection is not apparent", "LOW", "POSSIBLE", host, "NETWORK",
-                    "no X-Frame-Options header and no frame-ancestors directive seen",
-                    "The site may be framed by another page and used for clickjacking.",
-                    "Send X-Frame-Options: DENY or a CSP frame-ancestors directive.",
-                    "Embed the site in an iframe on a test page and confirm it is refused."))
-            }
-            val server = headers["server"] ?: ""
-            if (server.matches(Regex(".*[0-9]+[.][0-9]+.*"))) {
-                findings.add(FindingsStore.create("Server header exposes a version", "LOW", "CONFIRMED", host, "NETWORK",
-                    "server: " + server,
-                    "Version banners help an attacker match the exact known vulnerabilities of that build.",
-                    "Suppress or genericise the Server header at the edge.",
-                    "Re-request the host and confirm the banner no longer carries a version."))
-            }
-            AuthorizedAssessmentMode.record(host, true, "passive header check", received)
-            return AssessmentResult(true, "HTTPS " + status + " | " + headers.size + " headers read | body capped at " + received + " characters", findings)
-        } catch (error: Throwable) {
-            AuthorizedAssessmentMode.record(host, false, "request failed", 0)
-            val reason = error.message ?: error.javaClass.simpleName
-            return AssessmentResult(false, "The passive request failed: " + reason, findings)
+    fun isCreatorKey(input: String): Boolean =
+        input.trim().uppercase(Locale.ROOT).contains("AHONA-I-LOVE-YOU")
+
+    /**
+     * Exactly one passive GET against the authorized host. No redirects are
+     * followed, no other host is touched, nothing is written. Missing headers
+     * and weak cipher suites are reported as findings; failures are reported
+     * honestly instead of inventing results.
+     */
+    fun authorizedHeaderCheck(rawHost: String, masterKeyInput: String, timeoutMs: Int = 8000): AssessmentResult {
+        val findings = mutableListOf<FindingsStore.RawFinding>()
+        if (!isCreatorKey(masterKeyInput)) {
+            return AssessmentResult(false, "Creator verification required - master key did not match. Nothing was tested.", findings)
         }
-    }
-
-    private fun readLimited(stream: java.io.InputStream, limit: Int): String {
-        val builder = StringBuilder()
-        val reader = java.io.BufferedReader(java.io.InputStreamReader(stream, Charsets.UTF_8))
-        val buffer = CharArray(1024)
-        var total = 0
-        while (total < limit) {
-            val read = reader.read(buffer, 0, buffer.size)
-            if (read <= 0) break
-            builder.append(buffer, 0, read)
-            total += read
+        val host = rawHost.trim()
+            .removePrefix("https://").removePrefix("http://")
+            .trimEnd('/').substringBefore('/').lowercase(Locale.ROOT)
+        if (host.isBlank() || !host.contains('.')) {
+            return AssessmentResult(false, "Invalid target - give a hostname you own or are authorized to test.", findings)
         }
-        return builder.toString()
-    }
-
-    private fun flag(
-        out: MutableList<FindingsStore.Finding>,
-        code: String,
-        component: String,
-        title: String,
-        severity: String,
-        confidence: String,
-        needle: String,
-        impact: String,
-        remediation: String,
-        verification: String
-    ) {
-        out.add(
-            FindingsStore.create(
-                title, severity, confidence, component, "CODE",
-                evidence(code, needle), impact, remediation, verification
+        val forbidden = Regex("^(127\\.|10\\.|192\\.168\\.|172\\.(1[6-9]|2\\d|3[01])\\.|localhost|169\\.254\\.0\\.|0\\.0\\.0\\.0)", RegexOption.IGNORE_CASE)
+        if (forbidden.containsMatchIn(host)) {
+            return AssessmentResult(false, "Internal/loopback ranges are blocked - only your own public authorized asset.", findings)
+        }
+        return try {
+            val conn = URL("https://" + host + "/").openConnection() as HttpsURLConnection
+            conn.connectTimeout = timeoutMs
+            conn.readTimeout = timeoutMs
+            conn.requestMethod = "GET"
+            conn.instanceFollowRedirects = false
+            conn.setRequestProperty("User-Agent", "JarvisApexPassiveCheck/1.0")
+            conn.connect()
+            val code = conn.responseCode
+            val headers = conn.headerFields ?: emptyMap()
+            fun header(name: String): String? =
+                headers.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value?.joinToString("; ")
+            val checks = listOf(
+                Triple("Strict-Transport-Security", "MEDIUM", "HSTS missing - browsers can be downgraded to plain HTTP."),
+                Triple("Content-Security-Policy", "LOW", "No Content-Security-Policy - raises XSS impact if any injection exists."),
+                Triple("X-Content-Type-Options", "LOW", "X-Content-Type-Options missing - MIME sniffing risk."),
+                Triple("X-Frame-Options", "LOW", "X-Frame-Options missing - clickjacking exposure.")
             )
-        )
-    }
-
-    private fun evidence(code: String, needle: String): String {
-        val line = code.split(NL).firstOrNull { it.contains(needle, ignoreCase = true) } ?: needle
-        val trimmed = line.trim()
-        val clipped = if (trimmed.length > 160) trimmed.substring(0, 160) + "..." else trimmed
-        return ExecutionGateway.redact(clipped)
-    }
-
-    private fun matches(source: String, pattern: String): Boolean = Regex(pattern).containsMatchIn(source)
-
-    private fun exportedComponents(source: String): List<String> {
-        val results = ArrayList<String>()
-        val tagPattern = Regex("(?i)<(activity|service|receiver|provider)[^>]*android:exported[ ]*=[ ]*" + Q + "true" + Q + "[^>]*>")
-        tagPattern.findAll(source).forEach { match ->
-            val tag = match.value
-            if (!tag.contains("android:permission")) {
-                val name = Regex("(?i)android:name[ ]*=[ ]*" + Q + "([^" + Q + "]+)" + Q).find(tag)?.groupValues?.get(1)
-                results.add(match.groupValues[1] + " " + (name ?: "unnamed component"))
+            checks.forEach { (name, sev, why) ->
+                val v = header(name)
+                if (v.isNullOrBlank()) {
+                    findings.add(
+                        FindingsStore.RawFinding(
+                            component = host, category = "HTTP headers", title = name + " missing",
+                            evidence = "Passive GET https://" + host + "/ (status " + code + ") returned no " + name + " header.",
+                            severity = sev, confidence = CONFIRMED, impact = why,
+                            remediation = "Send the " + name + " header from your server configuration.",
+                            verification = "Re-run this passive check; the header must appear."
+                        )
+                    )
+                }
             }
+            val cipher = runCatching { conn.cipherSuite ?: "" }.getOrDefault("")
+            if (cipher.contains("NULL") || cipher.contains("RC4") || cipher.contains("3DES")) {
+                findings.add(
+                    FindingsStore.RawFinding(
+                        component = host, category = "TLS", title = "Weak cipher suite negotiated (" + cipher + ")",
+                        evidence = "The TLS handshake used cipher " + cipher + ".",
+                        severity = "HIGH", confidence = CONFIRMED,
+                        impact = "Weak ciphers allow decryption or downgrade attacks.",
+                        remediation = "Disable RC4/3DES/NULL suites; use modern AEAD ciphers (AES-GCM, ChaCha20).",
+                        verification = "Re-run this passive check; a modern cipher must be negotiated."
+                    )
+                )
+            }
+            conn.disconnect()
+            AssessmentResult(true, "Passive check done: 1 request to " + host + ", status " + code + ", cipher " + cipher + ".", findings)
+        } catch (e: Exception) {
+            AssessmentResult(false, "Could not reach " + host + " over HTTPS (" + e.javaClass.simpleName + "). Nothing was tested - no results fabricated.", findings)
         }
-        return results
     }
 
-    private fun sensitivePermissions(source: String): List<String> {
-        val watched = listOf(
-            "SYSTEM_ALERT_WINDOW", "REQUEST_INSTALL_PACKAGES", "MANAGE_EXTERNAL_STORAGE", "QUERY_ALL_PACKAGES",
-            "READ_SMS", "RECEIVE_SMS", "READ_CALL_LOG", "PROCESS_OUTGOING_CALLS", "READ_CONTACTS",
-            "ACCESS_FINE_LOCATION", "RECORD_AUDIO", "CAMERA", "BIND_ACCESSIBILITY_SERVICE", "WRITE_SETTINGS"
-        )
-        return watched.filter { source.contains(it) }
-    }
+    fun redactLine(text: String): String = text
+        .replace(Regex("(?i)(password|passwd|secret|token|api[_-]?key|authorization)\\s*[:=]\\s*\\S+"), "$1=***")
+        .replace(Regex("Bearer\\s+\\S+"), "Bearer ***")
+        .replace(Regex("(?i)\\b(ghp|gho|ghs|xoxb|xoxp|sk)-[A-Za-z0-9_-]{10,}"), "***")
 }

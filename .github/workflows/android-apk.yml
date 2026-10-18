@@ -40,7 +40,21 @@ jobs:
         run: chmod +x gradlew
 
       - name: Compile and test native changes
-        run: ./gradlew :app:compileDebugKotlin :app:processDebugResources :app:testDebugUnitTest --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew :app:compileDebugKotlin :app:processDebugResources :app:testDebugUnitTest --stacktrace 2>&1 | tee gradle_output.log
+
+      - name: Show Kotlin compile errors
+        if: failure()
+        run: 'grep -E "e: file|error:|FAILURE" gradle_output.log | head -80 || true'
+
+      - name: Upload gradle log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-output-log
+          path: gradle_output.log
+          if-no-files-found: error
 
       - name: Restore the permanent signing key
         uses: ./.github/actions/jarvis-signing

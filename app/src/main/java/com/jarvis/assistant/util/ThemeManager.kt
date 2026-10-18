@@ -30,6 +30,7 @@ object ThemeManager {
 
     fun applyTheme(activity: Activity) {
         val prefs = try { JarvisApp.instance.preferences } catch (_: Exception) { null }
+        prefs?.activateLiquidGlassUi()
         val themeKey = prefs?.appTheme ?: "light"
 
         val (themeRes, isLightStatusBar, bgColor) = when (themeKey) {

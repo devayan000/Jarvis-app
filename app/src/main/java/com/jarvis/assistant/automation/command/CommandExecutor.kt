@@ -1,6 +1,9 @@
 package com.jarvis.assistant.automation.command
 
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.util.Log
+import androidx.core.content.ContextCompat
 import com.jarvis.assistant.automation.phone.PhoneControlManager
 import com.jarvis.assistant.automation.whatsapp.WhatsAppAssistant
 import com.jarvis.assistant.automation.youtube.YouTubeAutomationManager
@@ -81,7 +84,59 @@ class CommandExecutor(
             is JarvisCommand.RecallFavoriteSong -> memoryManager.getFavoriteSongResponse()
             is JarvisCommand.RecallRoutine -> memoryManager.getRoutineResponse()
             is JarvisCommand.Decision -> com.jarvis.assistant.util.DecisionEngine.decide(command.topic)
-            is JarvisCommand.GoToBackground -> "Going to background."
+            is JarvisCommand.GoToBackground -> {
+                com.jarvis.assistant.JarvisApp.instance.moveAppToBack()
+                "Going to background."
+            }
+            is JarvisCommand.SetUserName -> {
+                val app = com.jarvis.assistant.JarvisApp.instance
+                app.preferences.userName = command.name
+                "Yes - from now on I will call you " + command.name + ". You can also wake me by saying your name."
+            }
+            is JarvisCommand.SetWakeWord -> {
+                val app = com.jarvis.assistant.JarvisApp.instance
+                app.preferences.customWakeWord = command.name
+                "Yes - saved. From now on say \"" + command.name + "\" or \"Jarvis\" to wake me."
+            }
+            is JarvisCommand.SkillLab -> com.jarvis.assistant.agent.skills.SkillEvolutionLab.labReport()
+            is JarvisCommand.PlanGoal -> com.jarvis.assistant.agent.planning.ParallelUniversePlanner.report(command.goal)
+            is JarvisCommand.LockPhone -> phoneManager.lockPhone()
+            is JarvisCommand.ShutdownPhone -> phoneManager.lockPhone()
+            is JarvisCommand.MicOff -> {
+                val app = com.jarvis.assistant.JarvisApp.instance
+                app.preferences.isMicMuted = true
+                com.jarvis.assistant.background.JarvisConversationService.setMicMuted(true)
+                "Microphone off. Typed commands still work - tap the mic to talk again."
+            }
+            is JarvisCommand.MicOn -> {
+                val app = com.jarvis.assistant.JarvisApp.instance
+                app.preferences.isMicMuted = false
+                com.jarvis.assistant.background.JarvisConversationService.setMicMuted(false)
+                "Microphone on. I am listening again."
+            }
+            is JarvisCommand.ToggleOnGuard -> toggleOnGuard(command.enable)
+        }
+    }
+
+    // DEV STYLE: On-Guard (thief watch) voice control
+    private fun toggleOnGuard(enable: Boolean): String {
+        val app = com.jarvis.assistant.JarvisApp.instance
+        val intent = Intent(app, com.jarvis.assistant.security.ThiefGuardService::class.java)
+        return if (enable) {
+            if (ContextCompat.checkSelfPermission(app, android.Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                val settings = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", app.packageName, null))
+                settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                app.startActivity(settings)
+                "On-Guard needs the Camera permission first. I opened the app settings - allow Camera for Jarvis, then ask me again."
+            } else {
+                app.preferences.isThiefGuardEnabled = true
+                ContextCompat.startForegroundService(app, intent)
+                "On-Guard is ON. If someone lifts the phone while it is resting, I will quietly take their photo, and I will tell you when you come back."
+            }
+        } else {
+            app.preferences.isThiefGuardEnabled = false
+            app.stopService(intent)
+            "On-Guard mode OFF."
         }
     }
 }

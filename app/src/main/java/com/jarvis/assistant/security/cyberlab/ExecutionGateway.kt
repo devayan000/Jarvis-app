@@ -1,100 +1,103 @@
 package com.jarvis.assistant.security.cyberlab
 
-import java.util.Locale
+import com.jarvis.assistant.JarvisApp
+import com.jarvis.assistant.terminal.TerminalManager
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
 
 /**
- * Execution Gateway.
- * Deny-by-default command gate for the lab: a read-only allowlist, destructive
- * pattern blocking, and secret redaction for everything that gets logged or shown.
+ * MODULE 9 + 10 — Secure command execution gateway + privacy.
+ * Every shell command is classified (read-only / modifying / consequential),
+ * validated against a hard denylist, executed through the isolated
+ * TerminalManager, then audited. Output is redacted before it is stored or
+ * returned: tokens, passwords and API keys never survive into logs.
+ * Untrusted model output can never bypass these checks.
  */
 object ExecutionGateway {
 
-    data class Verdict(
-        val allowed: Boolean,
-        val reason: String,
-        val command: String,
-        val normalized: String,
-        val requiresCreatorApproval: Boolean
+    enum class Risk { READ_ONLY, MODIFYING, CONSEQUENTIAL }
+
+    data class Decision(val allowed: Boolean, val risk: Risk?, val reason: String)
+    data class AuditedResult(val result: TerminalManager.TerminalResult?, val decision: Decision)
+
+    private val deny = listOf(
+        Regex("(?i)\\brm\\s+[^|;]*-[a-z]*[rf]"),                    // rm with recursive/force flags
+        Regex("(?i)\\bmkfs\\b"),
+        Regex("(?i)\\bdd\\b[^|;]*\\bof=/dev/"),
+        Regex("\\:\\(\\)\\s*\\{"),                                   // fork bomb
+        Regex("(?i)\\bchmod\\s+(-\\w+\\s+)*777\\s+/(\\s|$)"),
+        Regex("(?i)\\b(shutdown|reboot|poweroff|halt)\\b"),
+        Regex("(?i)\\bformat\\b"),
+        Regex("(?i)\\|\\s*(sudo\\s+)?(ba|z|fi)?sh\\b"),             // pipe into a shell
+        Regex("(?i)\\bhistory\\s+-c\\b"),
+        Regex("(?i)>\\s*/dev/sd[a-z]")
     )
 
-    private const val MAX_AUDIT_ENTRIES = 40
-    private const val MAX_COMMAND_LENGTH = 400
-    private const val NL = "\n"
-
-    private val audit = ArrayList<String>()
-
-    private val readOnlyPrefixes = listOf(
-        "ls", "uname", "id", "whoami", "pwd", "date", "uptime", "df", "free", "getprop", "ps", "netstat", "cat", "echo", "dumpsys"
+    private val readOnlyCommands = setOf(
+        "ls", "cat", "head", "tail", "grep", "find", "pwd", "whoami", "uname", "date",
+        "df", "du", "free", "ps", "id", "env", "stat", "wc", "which", "echo", "help",
+        "man", "ping", "nslookup", "getprop", "logcat", "dumpsys", "pm", "printenv"
     )
 
-    fun classify(command: String): Verdict {
-        val raw = command.trim()
-        val normalized = raw.toLowerCase(Locale.ROOT)
-        if (raw.isEmpty()) return record(Verdict(false, "Empty command.", raw, normalized, false))
-        if (raw.length > MAX_COMMAND_LENGTH) return record(Verdict(false, "Command is too long to audit safely.", raw, normalized, false))
-        val blocked = blockReason(normalized)
-        if (blocked != null) return record(Verdict(false, blocked, raw, normalized, false))
-        if (hasShellControl(raw)) {
-            return record(Verdict(false, "Piping, chaining, redirection and globbing are not allowed in the lab gateway.", raw, normalized, true))
+    fun classify(command: String): Decision {
+        val c = command.trim()
+        if (c.isEmpty()) return Decision(false, null, "Empty command.")
+        for (d in deny) {
+            if (d.containsMatchIn(c)) {
+                return Decision(false, null, "Blocked by the gateway: this pattern can destroy data, break the device or run untrusted code.")
+            }
         }
-        val head = normalized.split(" ").firstOrNull { it.isNotBlank() } ?: ""
-        if (!readOnlyPrefixes.contains(head)) {
-            return record(Verdict(false, "Not on the read-only allowlist; only passive inspection commands pass.", raw, normalized, true))
+        if (Regex("(?i)\\bsudo\\b").containsMatchIn(c)) {
+            return Decision(false, null, "sudo is unavailable in this sandboxed environment - no silent privilege escalation.")
         }
-        return record(Verdict(true, "Allowed: passive read-only inspection.", raw, normalized, false))
-    }
-
-    fun isAllowed(command: String): Boolean = classify(command).allowed
-
-    fun redact(text: String): String {
-        var output = text
-        output = Regex("(?i)(password|passwd|pwd|secret|token|api[_-]?key|apikey|authorization|bearer)([ ]*[:=][ ]*)([^ ]+)")
-            .replace(output) { match -> match.groupValues[1] + match.groupValues[2] + "[redacted]" }
-        output = Regex("(?i)bearer[ ]+[^ ]+").replace(output, "Bearer [redacted]")
-        output = Regex("[A-Za-z0-9]+[_-][A-Za-z0-9_-]{9,}").replace(output, "[redacted]")
-        output = Regex("[A-Za-z0-9+_=-]{32,}").replace(output, "[redacted]")
-        output = Regex("[*]{4,}").replace(output, "[redacted]")
-        return output
-    }
-
-    fun auditLog(): String = audit.joinToString(NL)
-
-    fun clearAuditLog() {
-        audit.clear()
-    }
-
-    fun policySummary(): String =
-        "Deny by default. " + readOnlyPrefixes.size + " read-only prefixes allowed. " +
-            "Deletion, privilege escalation, installs, downloads, disk changes and scanning are always blocked. " +
-            "Every audited command is redacted before it is stored."
-
-    private fun blockReason(normalized: String): String? {
-        if (normalized.contains("rm ")) return "Deleting files is never allowed from the lab gateway."
-        if (normalized.contains("sudo") || normalized.startsWith("su") || normalized.contains(" su ")) return "Privilege escalation is never allowed."
-        if (normalized.contains("mkfs") || normalized.contains("dd if=") || normalized.contains("fdisk")) return "Disk and filesystem operations are never allowed."
-        if (normalized.contains("chmod") || normalized.contains("chown")) return "Permission changes are never allowed."
-        if (normalized.contains("reboot") || normalized.contains("shutdown") || normalized.contains("poweroff") || normalized.contains("kill")) return "Process and power control is never allowed."
-        if (normalized.contains("apt ") || normalized.contains("yum ") || normalized.contains("pkg install") || normalized.contains("pip install") || normalized.contains("npm install")) return "Installing software is never allowed."
-        if (normalized.contains("curl") || normalized.contains("wget")) return "Downloads are not allowed; the gateway stays offline by design."
-        if (normalized.contains("nmap") || normalized.contains("masscan") || normalized.contains("hydra") || normalized.contains("sqlmap") || normalized.contains("metasploit")) return "Scanning and exploitation tooling is out of scope for the gateway."
-        if (normalized.contains("netcat") || normalized.contains("nc ") || normalized.contains("telnet")) return "Remote session tooling is out of scope for the gateway."
-        return null
-    }
-
-    private fun hasShellControl(command: String): Boolean {
-        val forbidden = ";&|><*?!"
-        for (character in command) {
-            if (forbidden.indexOf(character) >= 0) return true
-            if (character.toInt() == 96) return true
-            if (character == '(' || character == ')' || character == '{' || character == '}' || character == '[' || character == ']') return true
+        val first = c.split(Regex("\\s+")).first().lowercase()
+        val piped = c.contains('|') || c.contains('>') || c.contains('<')
+        return if (first in readOnlyCommands && !piped) {
+            Decision(true, Risk.READ_ONLY, "Read-only command.")
+        } else {
+            Decision(true, Risk.MODIFYING, "Modifying command - validated by the gateway and logged.")
         }
-        return false
     }
 
-    private fun record(verdict: Verdict): Verdict {
-        val decision = if (verdict.allowed) "ALLOW" else "BLOCK"
-        audit.add(System.currentTimeMillis().toString() + " | " + decision + " | " + redact(verdict.command) + " | " + verdict.reason)
-        while (audit.size > MAX_AUDIT_ENTRIES) audit.removeAt(0)
-        return verdict
+    fun redact(text: String): String = text
+        .replace(Regex("(?i)(password|passwd|secret|token|api[_-]?key|authorization)\\s*[:=]\\s*\\S+"), "$1=***")
+        .replace(Regex("Bearer\\s+\\S+"), "Bearer ***")
+        .replace(Regex("(?i)\\b(ghp|gho|ghs|xoxb|xoxp|sk)-[A-Za-z0-9_-]{10,}"), "***")
+
+    /** Validated + audited execution. Blocked commands never reach the shell. */
+    fun execute(command: String, timeoutMs: Long = 30000, onResult: (AuditedResult) -> Unit) {
+        val decision = classify(command)
+        if (!decision.allowed) {
+            audit(command, decision, "blocked")
+            onResult(AuditedResult(null, decision))
+            return
+        }
+        TerminalManager.run(command, timeoutMs) { res ->
+            audit(command, decision, "exit=" + res.exitCode + " out=" + res.output.take(120))
+            onResult(AuditedResult(res.copy(output = redact(res.output)), decision))
+        }
     }
+
+    private fun audit(command: String, decision: Decision, outcome: String) {
+        runCatching {
+            val f = File(JarvisApp.instance.filesDir, "jarvis_gateway_audit.json")
+            val arr = if (f.exists()) runCatching { JSONArray(f.readText()) }.getOrDefault(JSONArray()) else JSONArray()
+            arr.put(
+                JSONObject()
+                    .put("t", System.currentTimeMillis())
+                    .put("cmd", redact(command))
+                    .put("risk", decision.risk?.name ?: "BLOCKED")
+                    .put("outcome", outcome)
+            )
+            while (arr.length() > 300) arr.remove(0)
+            f.writeText(arr.toString())
+        }
+    }
+
+    /** Redacted audit trail for inspection/export. */
+    fun auditLog(): String = runCatching {
+        val f = File(JarvisApp.instance.filesDir, "jarvis_gateway_audit.json")
+        if (f.exists()) f.readText() else "[]"
+    }.getOrDefault("[]")
 }

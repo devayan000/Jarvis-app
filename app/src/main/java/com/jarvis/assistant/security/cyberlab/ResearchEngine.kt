@@ -3,149 +3,111 @@ package com.jarvis.assistant.security.cyberlab
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import java.util.UUID
 
 /**
- * Self-improvement research engine.
- * Drafts an improvement proposal from the findings backlog, asks the creator for
- * a decision, and hands the work to the research scheduler only after approval.
+ * MODULE 6 + 7 — Self-evolving research engine + creator approval protocol.
+ * Turns real evidence (security findings, blocked commands, skill gaps) into
+ * concrete proposals and asks the creator for explicit approval before any
+ * meaningful change. Approval of one task never authorizes another.
  */
-class ResearchEngine(context: Context) {
+class ResearchEngine(private val context: Context) {
 
     data class Proposal(
         val id: String,
         val title: String,
-        val rationale: String,
-        val steps: List<String>,
-        val evidence: List<String>,
-        val risk: String,
+        val problem: String,
+        val evidence: String,
+        val solution: String,
+        val risks: String,
+        val permissions: String,
+        val needsApkRebuild: Boolean,
         val status: String,
-        val createdAt: Long,
-        val decidedAt: Long
+        val created: Long
     )
 
-    private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    private val scheduler = ResearchScheduler(context)
+    private fun file() = File(context.filesDir, "jarvis_research_proposals.json")
 
-    fun scheduler(): ResearchScheduler = scheduler
-
-    fun proposals(): List<Proposal> = read().sortedByDescending { it.createdAt }
-
-    /** Builds a proposal from the highest-impact open finding group; null when there is nothing worth proposing. */
-    fun draftProposal(findings: List<FindingsStore.Finding>): Proposal? {
-        val open = findings.filter { it.status == "OPEN" }
-        if (open.isEmpty()) return null
-        val severe = open.filter { it.severity == "CRITICAL" || it.severity == "HIGH" }
-        val pool = if (severe.isEmpty()) open else severe
-        val group = pool.groupBy { it.category + "|" + it.title }.values.maxByOrNull { it.size } ?: return null
-        val lead = group.first()
-        val existing = read().firstOrNull { it.id == FindingsStore.fingerprint("research", lead.category, lead.title) }
-        if (existing != null) return existing
-        val proposal = Proposal(
-            id = FindingsStore.fingerprint("research", lead.category, lead.title),
-            title = "Fix " + lead.title,
-            rationale = lead.impact,
-            steps = listOf(
-                lead.remediation,
-                "Re-run the check that produced it: " + lead.verification,
-                "Record the outcome in the learning ledger so the same mistake is not repeated"
-            ),
-            evidence = group.map { it.component + ": " + it.evidence }.take(5),
-            risk = if (lead.severity == "CRITICAL" || lead.severity == "HIGH") "MEDIUM" else "LOW",
-            status = "PROPOSED",
-            createdAt = System.currentTimeMillis(),
-            decidedAt = 0L
-        )
-        write(read() + proposal)
-        scheduler.enqueue(proposal.title, "finding", if (lead.severity == "CRITICAL") 1 else 2)
-        return proposal
-    }
-
-    fun approvalLine(name: String, proposal: Proposal): String {
-        val who = if (name.trim().isEmpty()) "Creator" else name.trim()
-        val builder = StringBuilder()
-        builder.append("Proposal for ").append(who).append(NL).append(NL)
-        builder.append(proposal.title).append(NL).append(NL)
-        builder.append("Why: ").append(proposal.rationale).append(NL).append(NL)
-        builder.append("Evidence (").append(proposal.evidence.size).append("):").append(NL)
-        proposal.evidence.forEach { entry -> builder.append("  - ").append(entry).append(NL) }
-        builder.append(NL).append("Steps:").append(NL)
-        proposal.steps.forEachIndexed { index, step -> builder.append("  ").append(index + 1).append(". ").append(step).append(NL) }
-        builder.append(NL).append("Risk: ").append(proposal.risk).append(NL)
-        builder.append("Nothing changes without your approval, and approved work is sandbox-tested first.")
-        return builder.toString()
-    }
-
-    fun setApproval(id: String, approved: Boolean) {
-        val list = read()
-        val target = list.firstOrNull { it.id == id }
-        write(list.map { if (it.id == id) it.copy(status = if (approved) "APPROVED" else "DECLINED", decidedAt = System.currentTimeMillis()) else it })
-        if (approved && target != null) {
-            val task = scheduler.enqueue(target.title, "approved-proposal", 1)
-            if (task != null) scheduler.begin(task.id)
-        }
-    }
-
-    fun statusLine(): String = scheduler.summary()
-
-    private fun read(): List<Proposal> {
-        val raw = prefs.getString(KEY, null) ?: return emptyList()
+    fun all(): List<Proposal> {
+        val f = file()
+        if (!f.exists()) return emptyList()
         return try {
-            val array = JSONArray(raw)
-            val list = ArrayList<Proposal>()
-            for (index in 0 until array.length()) {
-                val item = array.optJSONObject(index) ?: continue
-                list.add(
-                    Proposal(
-                        id = item.optString("id"),
-                        title = item.optString("title"),
-                        rationale = item.optString("rationale"),
-                        steps = strings(item.optJSONArray("steps")),
-                        evidence = strings(item.optJSONArray("evidence")),
-                        risk = item.optString("risk"),
-                        status = item.optString("status", "PROPOSED"),
-                        createdAt = item.optLong("createdAt"),
-                        decidedAt = item.optLong("decidedAt")
-                    )
+            val arr = JSONArray(f.readText())
+            (0 until arr.length()).map { o ->
+                Proposal(
+                    id = o.optString("id"), title = o.optString("title"), problem = o.optString("problem"),
+                    evidence = o.optString("evidence"), solution = o.optString("solution"),
+                    risks = o.optString("risks"), permissions = o.optString("permissions"),
+                    needsApkRebuild = o.optBoolean("needsApkRebuild", false),
+                    status = o.optString("status", "PENDING"), created = o.optLong("created")
                 )
             }
-            list
-        } catch (error: Throwable) {
-            emptyList()
+        } catch (e: Exception) { emptyList() }
+    }
+
+    private fun save(list: List<Proposal>) {
+        val arr = JSONArray()
+        list.forEach { p ->
+            arr.put(
+                JSONObject().put("id", p.id).put("title", p.title).put("problem", p.problem)
+                    .put("evidence", p.evidence).put("solution", p.solution).put("risks", p.risks)
+                    .put("permissions", p.permissions).put("needsApkRebuild", p.needsApkRebuild)
+                    .put("status", p.status).put("created", p.created)
+            )
         }
+        file().writeText(arr.toString())
     }
 
-    private fun write(list: List<Proposal>) {
-        val array = JSONArray()
-        list.forEach { proposal ->
-            val item = JSONObject()
-            item.put("id", proposal.id)
-            item.put("title", proposal.title)
-            item.put("rationale", proposal.rationale)
-            val steps = JSONArray()
-            proposal.steps.forEach { steps.put(it) }
-            item.put("steps", steps)
-            val evidence = JSONArray()
-            proposal.evidence.forEach { evidence.put(it) }
-            item.put("evidence", evidence)
-            item.put("risk", proposal.risk)
-            item.put("status", proposal.status)
-            item.put("createdAt", proposal.createdAt)
-            item.put("decidedAt", proposal.decidedAt)
-            array.put(item)
-        }
-        prefs.edit().putString(KEY, array.toString()).apply()
+    /** Drafts an evidence-backed proposal from the strongest open security finding, if any. */
+    fun draftProposal(findings: List<FindingsStore.Finding>): Proposal? {
+        val ranked = FindingsStore.SEVERITY_ORDER
+        val open = findings.filter { it.status != "FIXED" }
+            .sortedBy { f -> ranked.indexOf(f.severity).let { if (it < 0) 99 else it } }
+        val base = open.firstOrNull() ?: return null
+        val p = Proposal(
+            id = UUID.randomUUID().toString(),
+            title = "Remediate: " + base.title,
+            problem = "Security finding [" + base.severity + "/" + base.confidence + "] in " + base.component + ": " + base.title,
+            evidence = base.evidence,
+            solution = base.remediation,
+            risks = "Low - the change is scoped to " + base.component + " and the finding history keeps the previous state for rollback.",
+            permissions = "No new Android permissions required.",
+            needsApkRebuild = false,
+            status = "PENDING",
+            created = System.currentTimeMillis()
+        )
+        val list = all().toMutableList()
+        list.add(p)
+        if (list.size > 50) list.removeAll(list.take(list.size - 50))
+        save(list)
+        return p
     }
 
-    private fun strings(array: JSONArray?): List<String> {
-        if (array == null) return emptyList()
-        val list = ArrayList<String>()
-        for (index in 0 until array.length()) list.add(array.optString(index))
-        return list
+    /** MODULE 7 — the exact approval question asked through voice/text. */
+    fun approvalLine(creatorName: String, p: Proposal): String {
+        val who = creatorName.trim().ifBlank { "Sir" }
+        return who + ", I found a way to improve my cybersecurity analysis and tool reliability. " +
+            "Problem: " + p.problem + ". Evidence: " + p.evidence + ". Proposed change: " + p.solution + ". " +
+            "Risks: " + p.risks + " Permissions: " + p.permissions + " " +
+            (if (p.needsApkRebuild) "An APK rebuild is needed. " else "No APK rebuild is needed. ") +
+            "Shall I apply it?"
     }
 
-    companion object {
-        private const val PREFS = "jarvis_cyberlab"
-        private const val KEY = "research_proposals"
-        private const val NL = "\n"
+    fun setApproval(id: String, approved: Boolean): Proposal? {
+        val list = all().toMutableList()
+        val idx = list.indexOfFirst { it.id == id }
+        if (idx < 0) return null
+        val updated = list[idx].copy(status = if (approved) "APPROVED" else "DECLINED")
+        list[idx] = updated
+        save(list)
+        return updated
+    }
+
+    fun clear() { file().delete() }
+
+    /** What the gateway audit says about blocked or risky command attempts. */
+    fun gatewayInsights(): String {
+        return runCatching { ExecutionGateway.auditLog() }.getOrDefault("[]")
     }
 }

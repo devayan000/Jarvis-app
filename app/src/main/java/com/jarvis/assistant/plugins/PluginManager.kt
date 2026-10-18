@@ -131,7 +131,7 @@ object PluginManager {
         "call_api" -> {
             val parts = cmd.action.value.split('|')
             val url = PluginCodec.render(parts[0].trim(), groups, request)
-            val body = kotlinx.coroutines.runBlocking { fetchText(url) } ?: error("Could not reach " + url.substringBefore('?').take(60))
+            val body = fetchText(url) ?: error("Could not reach " + url.substringBefore('?').take(60))
             if (parts.size > 1 && parts[1].trim().isNotBlank()) {
                 extractField(body, parts[1].trim()).ifBlank { body.take(500) }
             } else body.take(500)
@@ -151,7 +151,7 @@ object PluginManager {
         }
         "terminal" -> {
             val command = PluginCodec.render(cmd.action.value, groups, request)
-            val result = kotlinx.coroutines.runBlocking { com.jarvis.assistant.terminal.TerminalManager.runSuspend(command) }
+            val result = com.jarvis.assistant.terminal.TerminalManager.runSuspend(command)
             (if (result.exitCode == 0) "OK " else "Failed ") + result.output.take(800)
         }
         else -> ""

@@ -1,50 +1,55 @@
 package com.jarvis.assistant.agent.team
 
-import java.util.Locale
-
 /**
- * DEV STYLE: Multi-Agent System - builds the system block that tells JARVIS which
- * specialists should handle this request. The block is only produced when a
- * specialist clearly applies, otherwise the normal single-agent path is used.
+ * DEV STYLE: Multi-Agent System.
+ * Main JARVIS acts as the team lead and routes every request to the right
+ * specialist agent: Research, Coding, Phone Control, or Planner.
+ * Routing is offline keyword matching - no network needed to delegate.
  */
 object AgentTeam {
 
-    private data class Specialist(val name: String, val brief: String, val keywords: List<String>)
+    enum class Agent(val displayName: String, val systemBlock: String, val triggers: List<String>) {
+        RESEARCH(
+            "Research Agent",
+            "You have delegated this request to the Research Agent. It searches the web, compares facts, and reports findings in clear English, separating facts from inference. Answer as the Research Agent's report, then add one closing line of Main JARVIS guidance. ",
+            listOf("research", "compare", "search", "latest", "news", "who is", "what is", "when is", "price of", "review", "best ", " versus ", " vs ", "tulona", "gobesona", "khobor")
+        ),
+        CODING(
+            "Coding Agent",
+            "You have delegated this request to the Coding Agent. It writes, reviews, debugs and explains code. Be precise, include working code, and never run, install or modify anything without the owner's explicit permission. ",
+            listOf("code", "coding", "bug", "debug", "compile", "function", "class", "kotlin", "java", "python", "javascript", "github", "repository", "repo", "api", "code lekho", "koro", "program")
+        ),
+        PHONE_CONTROL(
+            "Phone Control Agent",
+            "You have delegated this request to the Phone Control Agent. It drives device actions: calls, messages, apps, volume, brightness, torch, media, camera and screen tools. High-risk actions always need the owner's permission first. ",
+            listOf("volume", "brightness", "torch", "flashlight", "call ", "message", "whatsapp", "battery", "wifi", "bluetooth", "lock", "screenshot", "screen record", "open app", "play ", "send sms", "camera")
+        ),
+        PLANNER(
+            "Planner Agent",
+            "You have delegated this request to the Planner Agent. It breaks the goal into ordered steps, estimates effort, and proposes the Fastest, Cheapest and Most Reliable routes (see the Parallel Universe block when present). ",
+            listOf("plan", "planning", "roadmap", "strategy", "schedule", "organize", "steps", "porikolpona")
+        ),
+    }
 
-    private val specialists = listOf(
-        Specialist(
-            "MemoryAgent",
-            "recall and store the user's saved facts",
-            listOf("remember", "memory", "mone", "forget", "save this")
-        ),
-        Specialist(
-            "DeviceAgent",
-            "operate device controls: volume, brightness, flash, calls, apps",
-            listOf("volume", "brightness", "flash", "torch", "call", "open ", "launch", "silent")
-        ),
-        Specialist(
-            "ResearchAgent",
-            "search the web and summarise the findings",
-            listOf("search", "google", "news", "research", "latest", "khujo")
-        ),
-        Specialist(
-            "BuildAgent",
-            "plan and review code or APK changes",
-            listOf("apk", "code", "build", "compile", "refactor", "bug", "error")
-        ),
-        Specialist(
-            "SafetyAgent",
-            "check anything destructive before it runs",
-            listOf("delete", "format", "wipe", "uninstall", "factory", "reset")
-        )
-    )
+    fun route(input: String): Agent? {
+        val lower = input.lowercase()
+        var best: Agent? = null
+        var bestScore = 0
+        for (agent in Agent.values()) {
+            val score = agent.triggers.count { lower.contains(it) }
+            if (score > bestScore) {
+                best = agent
+                bestScore = score
+            }
+        }
+        return best
+    }
 
-    fun systemBlock(request: String): String {
-        val lower = request.lowercase(Locale.ROOT)
-        val picked = specialists.filter { specialist -> specialist.keywords.any { lower.contains(it) } }
-        if (picked.isEmpty()) return ""
-        return "SPECIALISTS FOR THIS REQUEST:\n" +
-            picked.joinToString("\n") { "- " + it.name + ": " + it.brief } +
-            "\nDelegate the parts above, then answer once as JARVIS with the combined result."
+    /** System block that tells Main JARVIS which specialist owns this request. */
+    fun systemBlock(input: String): String {
+        val agent = route(input) ?: return ""
+        return "[MULTI-AGENT SYSTEM] Main JARVIS is the team lead. " + agent.systemBlock +
+            "Speak as one voice - the owner should feel Main JARVIS answered, backed by the " +
+            agent.displayName + ".\n"
     }
 }

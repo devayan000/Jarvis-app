@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Device administrator policies actually used by JARVIS. Keep this list in step with the code:
-     none detected in the current security code -->
 <device-admin xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-policies>
+        <force-lock />
     </uses-policies>
 </device-admin>

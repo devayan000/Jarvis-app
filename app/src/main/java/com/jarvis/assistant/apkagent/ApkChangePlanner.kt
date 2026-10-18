@@ -28,6 +28,7 @@ object ApkChangePlanner {
 
     fun startWithReport(reportText: String): String {
         val s = Session()
+        s.report = report
         current = s
         return "Analysis done. Which part do you want to modify - UI, voice commands, settings, or another feature?"
     }

@@ -115,7 +115,7 @@ object SkillRegistry {
     fun suspiciousInstructionScan(text: String): List<String> {
         val flags = mutableListOf<String>()
         val lower = text.lowercase()
-        val patterns = mutableListOf(
+        val patterns = listOf(
             "rm -rf", "curl" to null, "wget" to null
         )
         if (lower.contains("rm -rf")) flags.add("destructive file deletion command")
