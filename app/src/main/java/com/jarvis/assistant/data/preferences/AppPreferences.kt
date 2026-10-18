@@ -58,6 +58,10 @@ class AppPreferences(context: Context) {
         private const val KEY_OWNER_VOICE_ENABLED = "key_owner_voice_enabled"
         private const val KEY_OWNER_VOICE_PROFILE = "key_owner_voice_profile"
         private const val KEY_OWNER_VOICE_SAMPLES = "key_owner_voice_samples"
+    private const val KEY_ORB_STYLE = "key_orb_style"
+    const val ORB_SPEAKING = "jarvis1"
+    const val ORB_VOICE = "voice-orb"
+    const val ORB_FACE = "face-flow"
         private const val KEY_OWNER_VOICE_THRESHOLD = "key_owner_voice_threshold"
         private const val KEY_OWNER_VOICE_SAMPLE_COUNT = "key_owner_voice_sample_count"
         private const val KEY_LANGUAGE = "key_language"
@@ -326,6 +330,16 @@ class AppPreferences(context: Context) {
             prefs.edit().putString(KEY_APP_THEME, "light").putBoolean("liquid_glass_ui_v2", true).commit()
         }
     }
+
+    var orbStyle: String
+        get() {
+            val stored = prefs.getString(KEY_ORB_STYLE, ORB_SPEAKING) ?: ORB_SPEAKING
+            return if (stored == ORB_VOICE || stored == ORB_FACE) stored else ORB_SPEAKING
+        }
+        set(value) {
+            val safe = if (value == ORB_VOICE || value == ORB_FACE) value else ORB_SPEAKING
+            prefs.edit().putString(KEY_ORB_STYLE, safe).apply()
+        }
 
     var appTheme: String
         get() {

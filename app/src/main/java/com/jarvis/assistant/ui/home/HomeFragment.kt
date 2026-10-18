@@ -38,6 +38,7 @@ class HomeFragment : Fragment() {
     private val preferences by lazy { JarvisApp.instance.preferences }
 
     private var isPageLoaded = false
+    private var loadedOrbStyle: String? = null
     private var pendingOrbState: String? = null
     private var pendingThemeKey: String? = null
     private var pendingCustomHex: String? = null
@@ -203,8 +204,17 @@ class HomeFragment : Fragment() {
                 v.onTouchEvent(event)
             }
 
-            loadUrl("file:///android_asset/avatar.html?embedded=1")
+            loadedOrbStyle = preferences.orbStyle
+            loadUrl("file:///android_asset/orbs/orb-host.html?embedded=1&orb=" + loadedOrbStyle)
         }
+    }
+
+    private fun syncOrbStyle() {
+        val style = preferences.orbStyle
+        if (loadedOrbStyle != null && loadedOrbStyle != style) {
+            binding.orbWebView.evaluateJavascript("window.JarvisVisual && window.JarvisVisual.set('" + style + "')", null)
+        }
+        loadedOrbStyle = style
     }
 
     fun setOrbState(state: String) {
@@ -253,6 +263,7 @@ class HomeFragment : Fragment() {
 
         // Sync theme with settings
         setOrbTheme(preferences.appTheme, preferences.customThemeColor)
+        syncOrbStyle()
         updateHomeHeaderAndVoiceStatus()
 
         if (PermissionHelper.hasLocationPermission(requireContext())) {
@@ -275,6 +286,7 @@ class HomeFragment : Fragment() {
             binding.orbWebView.resumeTimers()
             com.jarvis.assistant.util.ThemeManager.applyDynamicBackground(binding.root)
             setOrbTheme(preferences.appTheme, preferences.customThemeColor)
+        syncOrbStyle()
             updateHomeHeaderAndVoiceStatus()
         } else if (hidden && _binding != null) {
             binding.orbWebView.onPause()

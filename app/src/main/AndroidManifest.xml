@@ -141,6 +141,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".ui.home.UpdatesActivity" android:exported="false" />
+        <activity android:name=".ui.settings.OrbVisualActivity" android:exported="false" />
     <activity android:name=".scanner.ScannerActivity" android:exported="false" />
         <activity android:name=".battery.BatteryActivity" android:exported="false" />
         <activity android:name=".media.MediaLibraryActivity" android:exported="false" />

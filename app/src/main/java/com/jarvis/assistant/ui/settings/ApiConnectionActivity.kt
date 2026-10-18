@@ -3,6 +3,7 @@ package com.jarvis.assistant.ui.settings
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.os.Bundle
@@ -42,7 +43,22 @@ class ApiConnectionActivity : AppCompatActivity() {
 
         setupUI()
         loadCurrentPreferences()
+        refreshOrbStyleStatus()
         setupListeners()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::binding.isInitialized) refreshOrbStyleStatus()
+    }
+
+    private fun refreshOrbStyleStatus() {
+        val label = when (preferences.orbStyle) {
+            "voice-orb" -> "Voice Orb"
+            "face-flow" -> "Face Flow 3D"
+            else -> "Speaking Orb"
+        }
+        binding.tvOrbStyleStatus.text = "Current: " + label
     }
 
     private fun setupUI() {
@@ -90,6 +106,10 @@ class ApiConnectionActivity : AppCompatActivity() {
     }
 
     private fun setupListeners() {
+        binding.btnOrbStyle.setOnClickListener {
+            startActivity(Intent(this, OrbVisualActivity::class.java))
+        }
+
         binding.btnPasteKey.setOnClickListener {
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             val item = clipboard.primaryClip?.getItemAt(0)
