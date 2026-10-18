@@ -204,7 +204,7 @@ class HomeFragment : Fragment() {
                 v.onTouchEvent(event)
             }
             loadedOrbStyle = preferences.orbStyle
-            loadUrl(orbUrl(loadedOrbStyle))
+            loadUrl(orbUrl(loadedOrbStyle ?: "jarvis1"))
         }
     }
 
