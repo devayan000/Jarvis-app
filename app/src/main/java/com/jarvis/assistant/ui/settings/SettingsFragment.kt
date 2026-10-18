@@ -72,7 +72,7 @@ class SettingsFragment : Fragment() {
         com.jarvis.assistant.util.ThemeManager.applyDynamicBackground(binding.root)
 
         loadUserData()
-        0installVoiceExperienceRow()
+        installVoiceExperienceRow()
         setupClickListeners()
     }
 
