@@ -103,8 +103,8 @@ class MediaViewerActivity : Activity() {
             }
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView, newProgress: Int) {
-                    progress?.setProgress(newProgress)
-                    progress?.setVisibility(if (newProgress >= 100) View.GONE else View.VISIBLE)
+                    this@MediaViewerActivity.progress?.progress = newProgress
+                    this@MediaViewerActivity.progress?.visibility = if (newProgress >= 100) View.GONE else View.VISIBLE
                 }
             }
         }

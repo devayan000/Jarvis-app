@@ -152,7 +152,7 @@ object PluginManager {
         }
         "terminal" -> {
             val command = PluginCodec.render(cmd.action.value, groups, request)
-            val result = com.jarvis.assistant.terminal.runBlocking { TerminalManager.runSuspend(command) }
+            val result = runBlocking { com.jarvis.assistant.terminal.TerminalManager.runSuspend(command) }
             (if (result.exitCode == 0) "OK " else "Failed ") + result.output.take(800)
         }
         else -> ""
