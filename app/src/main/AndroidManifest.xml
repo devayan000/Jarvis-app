@@ -244,6 +244,13 @@
             android:name=".apkagent.ApkAgentActivity"
             android:exported="false" />
 
+
+        <activity
+            android:name=".bgremove.BackgroundRemovalActivity"
+            android:exported="false"
+            android:label="AI Background Remover"
+            android:windowSoftInputMode="adjustResize" />
+
     </application>
 
 </manifest>

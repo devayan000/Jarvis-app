@@ -50,4 +50,7 @@ sealed class JarvisCommand {
     data class SetWakeWord(val name: String) : JarvisCommand()
     object SkillLab : JarvisCommand()
     data class PlanGoal(val goal: String) : JarvisCommand()
+
+    // DEV STYLE: AI Background Remover (English, Bangla, Hindi)
+    object RemoveBackground : JarvisCommand()
 }

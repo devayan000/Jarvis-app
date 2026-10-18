@@ -24,6 +24,15 @@ class CommandExecutor(
     suspend fun execute(command: JarvisCommand): String = withContext(Dispatchers.Main) {
         Log.i(TAG, "Executing command: $command")
         when (command) {
+            // DEV STYLE: AI Background Remover
+            is JarvisCommand.RemoveBackground -> {
+                val appContext = com.jarvis.assistant.JarvisApp.instance
+                appContext.startActivity(
+                    Intent(appContext, com.jarvis.assistant.bgremove.BackgroundRemovalActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+                "Opening the AI Background Remover."
+            }
             // YouTube
             is JarvisCommand.PlayYouTube -> {
                 val resolvedSong = memoryManager.resolveSongQuery(command.query)
