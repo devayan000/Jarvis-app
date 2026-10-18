@@ -61,11 +61,11 @@ object ExecutionGateway {
     }
 
     fun redact(text: String): String = text
-        .replace(Regex("(?i)\\b(bearer|basic)\\s+[A-Za-z0-9._~+/=*-]{6,}"), "$1 ***")
         .replace(Regex("(?i)(password|passwd|secret|token|api[_-]?key|authorization)\\s*[:=]\\s*\\S+"), "$1=***")
-        .replace(Regex("\\*{4,}"), "***")
+        .replace(Regex("(?i)\\b(bearer|basic)\\s+\\S+"), "$1 ***")
         .replace(Regex("Bearer\\s+\\S+"), "Bearer ***")
         .replace(Regex("(?i)\\b(ghp|gho|ghs|xoxb|xoxp|sk)-[A-Za-z0-9_-]{10,}"), "***")
+        .replace(Regex("\\*{4,}"), "***")
 
     /** Validated + audited execution. Blocked commands never reach the shell. */
     fun execute(command: String, timeoutMs: Long = 30000, onResult: (AuditedResult) -> Unit) {
