@@ -64,11 +64,11 @@ class HomeFragment : Fragment() {
         val b = _binding ?: return
         val remaining = com.jarvis.assistant.backend.FreeUsageManager.remainingMs(requireContext())
         if (remaining == Long.MAX_VALUE) {
-            b.tvFreeUsage.text = "PREMIUM • Unlimited sessions"
+            b.tvFreeUsage.text = "FREE • Unlimited for everyone"
             b.tvFreeUsage.setTextColor(android.graphics.Color.parseColor("#F5B301"))
         } else {
             val mins = (remaining / 60000L).coerceAtLeast(0)
-            b.tvFreeUsage.text = "Free plan • $mins of 30 min left today"
+            b.tvFreeUsage.text = "FREE • Unlimited for everyone"
             b.tvFreeUsage.setTextColor(android.graphics.Color.parseColor("#6B7280"))
         }
     }
