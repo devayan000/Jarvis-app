@@ -2109,7 +2109,32 @@ class JarvisConversationService : Service() {
                         }
                     }
 
-                    "media_playback_control" -> {
+                    "play_device_music" -> {
+                val request = args.optString("query", "").trim().ifBlank { app.memoryManager.resolveSongQuery("my favorite song") }
+                audioPlayer?.flush()
+                val inApp = com.jarvis.assistant.media.InAppMediaPlayer.playSong(this, request)
+                if (inApp.success) runCatching { app.memoryManager.trackSongPlay(inApp.title ?: request) }
+                result.put("success", inApp.success)
+                result.put("message", inApp.message)
+                }
+
+                "run_terminal_command" -> {
+                val command = args.optString("command", "").trim()
+                if (command.isEmpty()) {
+                result.put("success", false)
+                result.put("message", "No shell command was given.")
+                } else {
+                val run = com.jarvis.assistant.terminal.TerminalManager.runSuspend(command, automationToolTimeoutMs())
+                runCatching {
+                startActivity(android.content.Intent(this, com.jarvis.assistant.terminal.TerminalActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+                result.put("success", run.exitCode == 0)
+                result.put("exit_code", run.exitCode)
+                result.put("message", "Ran inside JARVIS's own built-in Linux terminal (Termux was NOT used). Output:\n" + run.output.take(4000))
+                }
+                }
+
+                "media_playback_control" -> {
                         val action = args.optString("action", "").trim()
                         val ok = com.jarvis.assistant.automation.youtube.YouTubeController.sendMediaKey(this@JarvisConversationService, action)
                         result.put("success", ok)
@@ -3437,6 +3462,8 @@ class JarvisConversationService : Service() {
 - Device-er nijer gaana, video ba playlist app-er bhitorei baje - in-app music player ache. 'Gaana bajao' / 'play music' bolle KOKHONO bolo na je tumi paro na; prothome search_and_play_youtube tool call koro, app nijei device-er gaana Jarvis-er bhitore bajay.
 - Terminal, file storage, media, camera - ei sob niye kono din bolo na je permission nei; permission screen theke grant korte bolo.
 - 'Ki korbo boss bolo', 'Kya karun?' type faka line bar bar bolo na - upore deya list-i tomar sotti capability, ei list dekhe boss-er kothar sothik uttor dao.
+- Music: 'gaana bajao' / 'play song' type kotha bolle SOB SOMOY prothome play_device_music call koro. YouTube app kokhono kholo na - JARVIS nijer bhitore baje.
+- Terminal, python, script, file kaj: SOB SOMOY run_terminal_command call koro. Termux o kholo na, ar kokhono bolo na je tumi terminal chalate paro na.
 """
 
 
