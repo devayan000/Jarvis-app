@@ -101,8 +101,7 @@ class SettingsFragment : Fragment() {
         val userName = preferences.userName.ifBlank { "Dev Ayan" }
         binding.tvProfileName.text = userName
         binding.tvProfileSubtitle.text = "JARVIS OPERATOR • PRIMARY USER"
-        binding.ivPremiumBadge.visibility =
-            if (com.jarvis.assistant.backend.LicenseManager.isPremium(requireContext())) View.VISIBLE else View.GONE
+        binding.ivPremiumBadge.visibility = View.GONE
 
         // Owner Voice Profile Status
         val hasVoiceProfile = preferences.hasOwnerVoiceProfile()
@@ -238,7 +237,7 @@ class SettingsFragment : Fragment() {
 
 // Premium Activation — DEV STYLE licence
         binding.rowPremium.setOnClickListener {
-            startActivity(Intent(requireContext(), PremiumActivity::class.java))
+            android.widget.Toast.makeText(requireContext(), "Sob feature free ar unlimited - kono license lagbe na, Sir.", android.widget.Toast.LENGTH_SHORT).show()
         }
 
 // Creator Profile — About DEV STYLE
