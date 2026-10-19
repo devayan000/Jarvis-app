@@ -2683,7 +2683,9 @@ class JarvisConversationService : Service() {
     private fun isStopCommand(text: String): Boolean {
         val clean = text.lowercase(Locale.ROOT).trim()
         val patterns = listOf(
-            "stop", "ruk jao", "ruko", "cancel", "abort", "pause",
+            "stop", "stop it", "stop that", "off", "power off", "shut up", "quiet", "chup",
+                "ruk jao", "ruko", "cancel", "abort", "pause", "band karo", "bondho koro", "bandho",
+                "\u09a5\u09be\u09ae\u09cb", "\u09ac\u09a8\u09cd\u09a7", "\u09ac\u09a8\u09cd\u09a7 \u0995\u09b0\u09cb",
             "bas karo", "thahar", "hold on", "ruk ja", "band karo"
         )
         val matched = patterns.firstOrNull { containsPhrase(clean, it) } ?: return false
