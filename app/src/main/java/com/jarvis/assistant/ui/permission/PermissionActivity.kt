@@ -128,6 +128,8 @@ class PermissionActivity : AppCompatActivity() {
         updateExtraPermission("bluetooth", Build.VERSION.SDK_INT < Build.VERSION_CODES.S || hasPermission(Manifest.permission.BLUETOOTH_CONNECT))
         updateExtraPermission("battery", PermissionHelper.hasBatteryOptimizationPermission(this))
         updateExtraPermission("brightness", PermissionHelper.hasWriteSettingsPermission(this))
+        updateExtraPermission("media", PermissionHelper.hasMediaStoragePermission(this))
+        updateExtraPermission("allfiles", PermissionHelper.hasAllFilesAccess(this))
 
         if (hasMic && hasLoc && hasNotif && hasA11y) {
             binding.btnGrantAll.text = "ALL ESSENTIAL PERMISSIONS GRANTED ✓"
@@ -256,6 +258,13 @@ class PermissionActivity : AppCompatActivity() {
         }
         card("brightness", "Modify system settings", "Optional: lets JARVIS adjust screen brightness when you ask.", com.jarvis.assistant.R.drawable.ic_settings_palette) {
             PermissionHelper.requestWriteSettings(this)
+        }
+        card("media", "Media and files (songs, videos, photos)", "Lets JARVIS read your songs, videos, and images so the in-app music player and media library work.", com.jarvis.assistant.R.drawable.ic_settings_voice) {
+            val mediaPerms = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) arrayOf(Manifest.permission.READ_MEDIA_AUDIO, Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_IMAGES) else arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            if (!PermissionHelper.hasMediaStoragePermission(this)) allPermissionsLauncher.launch(mediaPerms) else PermissionHelper.openAppSettings(this)
+        }
+        card("allfiles", "All files access (read and write storage)", "Special access that lets JARVIS write files and downloads, and prepare the Linux terminal for python and node.", com.jarvis.assistant.R.drawable.ic_settings_orb) {
+            if (!PermissionHelper.hasAllFilesAccess(this)) PermissionHelper.requestAllFilesAccess(this) else PermissionHelper.openAppSettings(this)
         }
         val note = TextView(this).apply {
             text = "Screen sharing uses Android’s one-time screen-capture confirmation when you start sharing. Internet, network, notifications, and foreground-service access are managed by Android."
