@@ -602,7 +602,7 @@ class JarvisConversationService : Service() {
         serviceScope.launch(Dispatchers.IO) {
             withContext(Dispatchers.Main) {
                 liveWebSocket?.sendClientContent(
-                    "Hey Jarvis. [DEV STYLE SYSTEM NOTE: The boss just opened the mic. Say exactly ONE short line in the boss's own language: 'Ki korbo boss bolo ami koredicchi?' — then listen. Do NOT mention news and do NOT repeat this line again.]"
+                    "Hey Jarvis. [DEV STYLE SYSTEM NOTE: the boss just opened the mic. Greet him in his own language with ONE short, natural line that fits this exact moment. NEVER repeat the same sentence twice in a session, and never say 'Ki korbo boss bolo ami koredicchi' again. If he already said something, answer that directly instead of asking what to do.]"
                 )
             }
         }
@@ -837,7 +837,7 @@ class JarvisConversationService : Service() {
                 isTorchOn = app.phoneControlManager.isTorchOn,
                 language = preferences.language,
                 isSilentExecutionMode = preferences.isSilentExecutionMode
-            )
+            ) + FEATURE_LIST_BRIEF + com.jarvis.assistant.security.FeatureKnowledge.capabilitiesText()
         }
     }
 
@@ -3416,6 +3416,27 @@ class JarvisConversationService : Service() {
         "jarvis jarvis"
     )
 
+    // DEV STYLE: common speech-recognition mis-hearings of "jarvis" count as the wake word.
+    private val WAKE_ALIASES = mapOf(
+        "jervis" to "jarvis", "javis" to "jarvis", "jarwis" to "jarvis",
+        "jarbis" to "jarvis", "jarves" to "jarvis", "jarvez" to "jarvis",
+        "jarvish" to "jarvis", "jarviss" to "jarvis", "jarvi" to "jarvis",
+        "jharvis" to "jarvis", "jorvis" to "jarvis", "jabis" to "jarvis"
+    )
+
+    // DEV STYLE: the boss wants answers that come from the REAL feature list, in his
+    // own language, and never the same canned line twice.
+    private val FEATURE_LIST_BRIEF = """
+
+[MY REAL FEATURE LIST - THE ONLY TRUTH ABOUT WHAT I CAN DO]
+- Amar asol capability list niche deya. 'Tumi ki ki paro' type proshno hole EI list theke uttor dao.
+- Ei list er baire kono feature nijer theke banie bolo na.
+- Jei kaj list e nei, seta PARO BOLO NA. Sohoje bolo je eta paro na, ar list theke sobcheye kache je real option ache seta offer koro.
+- Ek e line bar bar bolo na - same sentence repeat korle boss birokto hoy. Prottek bar notun, natural, kaj-related bolo.
+- Boss kichu bolle age seta bujho ar kaj koro. Prothomei 'ki korbo bolo' bole palio na.
+"""
+
+
     // DEV STYLE: the premium custom wake word (Persona) AND the owner's chosen
     // name both join the built-in "jarvis" wake set.
     private fun validWakePhrases(): Set<String> {
@@ -3470,8 +3491,9 @@ class JarvisConversationService : Service() {
                 val w = wObj.optString("word", "").trim().lowercase(Locale.ROOT)
                 if (w.isNotEmpty() && w != "[unk]") {
                     totalConf += conf
-                    wordList.add(w)
-                    wordConfMap[w] = maxOf(wordConfMap[w] ?: 0.0, conf)
+                    val nw = WAKE_ALIASES[w] ?: w
+                    wordList.add(nw)
+                    wordConfMap[nw] = maxOf(wordConfMap[nw] ?: 0.0, conf)
                 }
             }
 
@@ -3494,7 +3516,7 @@ class JarvisConversationService : Service() {
             val lastEnd = resultArr.getJSONObject(resultArr.length() - 1).optDouble("end", 0.0)
             val duration = lastEnd - firstStart
             // Noise guard: reject very short utterance bursts (TV, claps, distant noise)
-            if (duration < 0.25) {
+            if (duration < 0.18) {
                 Log.w("JarvisService", "WAKE REJECTED: utterance too short (" + duration + "s) - likely noise. Ignored.")
                 return
             }
@@ -3507,20 +3529,20 @@ class JarvisConversationService : Service() {
             val fillers = setOf("hey", "hi", "hello", "ok", "okay", "wake", "up", "sun", "suno")
             val triggerWords = wakePhrases.flatMap { it.split(" ") }.toSet() - fillers
             val triggerConf = triggerWords.maxOf { wordConfMap[it] ?: 0.0 }
-            if (triggerConf < 0.78) {
+            if (triggerConf < 0.62) {
                 Log.w("JarvisService", "WAKE REJECTED: trigger word confidence too low ($triggerConf < 0.78). Ignored.")
                 return
             }
 
             if (wordList.size == 1 && wordList[0] in triggerWords) {
                 // Standalone single-word trigger ("jarvis" or the owner's name)
-                if (avgConf < 0.80) {
+                if (avgConf < 0.68) {
                     Log.w("JarvisService", "WAKE REJECTED: Standalone trigger failed checks (conf=$avgConf). Ignored.")
                     return
                 }
             } else {
                 // Multi-word phrases like "hey jarvis", "wake up ahona"
-                if (avgConf < 0.72) {
+                if (avgConf < 0.60) {
                     Log.w("JarvisService", "WAKE REJECTED: Wake phrase failed checks (conf=$avgConf). Ignored.")
                     return
                 }
