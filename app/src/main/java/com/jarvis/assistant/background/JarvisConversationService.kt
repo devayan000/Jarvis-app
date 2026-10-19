@@ -3434,6 +3434,9 @@ class JarvisConversationService : Service() {
 - Jei kaj list e nei, seta PARO BOLO NA. Sohoje bolo je eta paro na, ar list theke sobcheye kache je real option ache seta offer koro.
 - Ek e line bar bar bolo na - same sentence repeat korle boss birokto hoy. Prottek bar notun, natural, kaj-related bolo.
 - Boss kichu bolle age seta bujho ar kaj koro. Prothomei 'ki korbo bolo' bole palio na.
+- Device-er nijer gaana, video ba playlist app-er bhitorei baje - in-app music player ache. 'Gaana bajao' / 'play music' bolle KOKHONO bolo na je tumi paro na; prothome search_and_play_youtube tool call koro, app nijei device-er gaana Jarvis-er bhitore bajay.
+- Terminal, file storage, media, camera - ei sob niye kono din bolo na je permission nei; permission screen theke grant korte bolo.
+- 'Ki korbo boss bolo', 'Kya karun?' type faka line bar bar bolo na - upore deya list-i tomar sotti capability, ei list dekhe boss-er kothar sothik uttor dao.
 """
 
 
@@ -3516,8 +3519,8 @@ class JarvisConversationService : Service() {
             val lastEnd = resultArr.getJSONObject(resultArr.length() - 1).optDouble("end", 0.0)
             val duration = lastEnd - firstStart
             // Noise guard: reject very short utterance bursts (TV, claps, distant noise)
-            if (duration < 0.18) {
-                Log.w("JarvisService", "WAKE REJECTED: utterance too short (" + duration + "s) - likely noise. Ignored.")
+            if (duration < 0.10) {
+                Log.w("JarvisService", "WAKE REJECTED: utterance too short (" + duration + "s, needs 0.10s) - likely noise. Ignored.")
                 return
             }
 
@@ -3529,20 +3532,20 @@ class JarvisConversationService : Service() {
             val fillers = setOf("hey", "hi", "hello", "ok", "okay", "wake", "up", "sun", "suno")
             val triggerWords = wakePhrases.flatMap { it.split(" ") }.toSet() - fillers
             val triggerConf = triggerWords.maxOf { wordConfMap[it] ?: 0.0 }
-            if (triggerConf < 0.62) {
-                Log.w("JarvisService", "WAKE REJECTED: trigger word confidence too low ($triggerConf < 0.78). Ignored.")
+            if (triggerConf < 0.38) {
+                Log.w("JarvisService", "WAKE REJECTED: trigger word confidence too low ($triggerConf < 0.38). Ignored.")
                 return
             }
 
             if (wordList.size == 1 && wordList[0] in triggerWords) {
                 // Standalone single-word trigger ("jarvis" or the owner's name)
-                if (avgConf < 0.68) {
+                if (avgConf < 0.45) {
                     Log.w("JarvisService", "WAKE REJECTED: Standalone trigger failed checks (conf=$avgConf). Ignored.")
                     return
                 }
             } else {
                 // Multi-word phrases like "hey jarvis", "wake up ahona"
-                if (avgConf < 0.60) {
+                if (avgConf < 0.48) {
                     Log.w("JarvisService", "WAKE REJECTED: Wake phrase failed checks (conf=$avgConf). Ignored.")
                     return
                 }
