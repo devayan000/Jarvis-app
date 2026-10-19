@@ -36,6 +36,7 @@ object FeatureKnowledge {
         "In-app media viewer: YouTube and Instagram play right inside Jarvis",
         "Premium media HUD over YouTube: skip ad, like, subscribe, fullscreen",
         "APK Agent: import any APK - truthful analysis and one-question-at-a-time changes",
+        "In-app music player: songs, favourites and playlists from this device play inside Jarvis",
         "Skill registry: verified native skills + reviewed external skill libraries"
     )
 
