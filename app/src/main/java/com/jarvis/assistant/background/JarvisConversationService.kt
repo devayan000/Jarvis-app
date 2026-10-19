@@ -2112,7 +2112,7 @@ class JarvisConversationService : Service() {
                     "play_device_music" -> {
                 val request = args.optString("query", "").trim().ifBlank { app.memoryManager.resolveSongQuery("my favorite song") }
                 audioPlayer?.flush()
-                val inApp = com.jarvis.assistant.media.InAppMediaPlayer.playSong(this@JarvisConversationService, request)
+                val inApp = com.jarvis.assistant.media.InAppMediaPlayer.playSong(this@JarvisConversationService, request, background = true)
                 if (inApp.success) runCatching { app.memoryManager.trackSongPlay(inApp.title ?: request) }
                 result.put("success", inApp.success)
                 result.put("message", inApp.message)
@@ -2499,6 +2499,82 @@ class JarvisConversationService : Service() {
                         result.put("message", "Screen inspected successfully.")
                     }
 
+
+                    "run_native_command" -> {
+                        val rawCommand = args.optString("command", "").trim()
+                        if (rawCommand.isEmpty()) {
+                            result.put("success", false)
+                            result.put("message", "No command text was given.")
+                        } else {
+                            val fastAction = com.jarvis.assistant.automation.command.FastCommandRouter.lookup(this@JarvisConversationService, rawCommand)
+                            if (fastAction == null) {
+                                result.put("success", false)
+                                result.put("message", "No native handler matched this command. Use your other tools for it, and never tell the user their phone cannot do it.")
+                            } else {
+                                val fastReply = com.jarvis.assistant.automation.command.FastCommandRouter.executeAction(app, fastAction, rawCommand)
+                                result.put("success", true)
+                                result.put("message", fastReply)
+                            }
+                        }
+                    }
+
+                    "open_jarvis_feature" -> {
+                        val wanted = args.optString("feature", "").trim().lowercase().replace(Regex("[^a-z0-9]+"), "")
+                        val targets = listOf(
+                            "cyberlab" to com.jarvis.assistant.security.cyberlab.CyberLabActivity::class.java,
+                            "scanner" to com.jarvis.assistant.scanner.ScannerActivity::class.java,
+                            "qr" to com.jarvis.assistant.scanner.ScannerActivity::class.java,
+                            "medialibrary" to com.jarvis.assistant.media.MediaLibraryActivity::class.java,
+                            "musicplayer" to com.jarvis.assistant.media.MusicPlayerActivity::class.java,
+                            "memories" to com.jarvis.assistant.ui.memory.MemoryActivity::class.java,
+                            "memory" to com.jarvis.assistant.ui.memory.MemoryActivity::class.java,
+                            "photomemory" to com.jarvis.assistant.photomemory.PhotoMemoryActivity::class.java,
+                            "workspace" to com.jarvis.assistant.google.GoogleWorkspaceActivity::class.java,
+                            "timemachine" to com.jarvis.assistant.timemachine.TimeMachineActivity::class.java,
+                            "decisiondna" to com.jarvis.assistant.decision.DecisionDnaActivity::class.java,
+                            "debate" to com.jarvis.assistant.debate.DebateActivity::class.java,
+                            "autopsy" to com.jarvis.assistant.autopsy.FailureAutopsyActivity::class.java,
+                            "pluginlab" to com.jarvis.assistant.plugins.PluginStoreActivity::class.java,
+                            "apkagent" to com.jarvis.assistant.apkagent.ApkAgentActivity::class.java,
+                            "battery" to com.jarvis.assistant.battery.BatteryActivity::class.java,
+                            "backgroundremover" to com.jarvis.assistant.bgremove.BackgroundRemovalActivity::class.java,
+                            "fileorganizer" to com.jarvis.assistant.ui.settings.FileOrganizerActivity::class.java,
+                            "screentools" to com.jarvis.assistant.vision.ScreenToolsActivity::class.java,
+                            "browseragent" to com.jarvis.assistant.browser.BrowserAgentActivity::class.java,
+                            "projectplanner" to com.jarvis.assistant.planner.ProjectPlannerActivity::class.java,
+                            "promptlab" to com.jarvis.assistant.promptlab.PromptLabActivity::class.java,
+                            "personality" to com.jarvis.assistant.personality.PersonalitySettingsActivity::class.java,
+                            "voice" to com.jarvis.assistant.ui.voice.VoiceExperienceActivity::class.java,
+                            "orbvisual" to com.jarvis.assistant.ui.settings.OrbVisualActivity::class.java,
+                            "privacyshield" to com.jarvis.assistant.ui.settings.PrivacyShieldActivity::class.java,
+                            "handsfree" to com.jarvis.assistant.ui.settings.HandsFreeActivity::class.java,
+                            "updates" to com.jarvis.assistant.ui.home.UpdatesActivity::class.java,
+                            "notificationbriefing" to com.jarvis.assistant.notifications.NotificationBriefingActivity::class.java,
+                            "creatorrepo" to com.jarvis.assistant.developer.CreatorRepoActivity::class.java,
+                            "settings" to com.jarvis.assistant.ui.settings.SettingsActivity::class.java,
+                        )
+                        val featureTarget = targets.firstOrNull { it.first == wanted }
+                            ?: targets.firstOrNull { wanted.isNotEmpty() && (it.first.contains(wanted) || wanted.contains(it.first)) }
+                        if (featureTarget == null) {
+                            result.put("success", false)
+                            result.put("message", "Unknown feature key. Available keys: " + targets.joinToString(", ") { it.first })
+                        } else {
+                            val opened = runCatching {
+                                val featureIntent = android.content.Intent(this@JarvisConversationService, featureTarget.second)
+                                featureIntent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                this@JarvisConversationService.startActivity(featureIntent)
+                                true
+                            }.getOrDefault(false)
+                            result.put("success", opened)
+                            result.put("message", if (opened) "Opened the " + featureTarget.first + " screen of Jarvis." else "Could not open the " + featureTarget.first + " screen.")
+                        }
+                    }
+
+                    "my_features" -> {
+                        result.put("success", true)
+                        result.put("features", com.jarvis.assistant.security.FeatureKnowledge.capabilitiesText())
+                        result.put("message", "Listed the real feature list. Present only these, truthfully, and never deny a listed capability.")
+                    }
 
                     else -> {
                         Log.w("JarvisService", "Unknown toolCall name: $name")
@@ -3465,6 +3541,9 @@ class JarvisConversationService : Service() {
 - Terminal, file storage, media, camera - ei sob niye kono din bolo na je permission nei; permission screen theke grant korte bolo.
 - 'Ki korbo boss bolo', 'Kya karun?' type faka line bar bar bolo na - upore deya list-i tomar sotti capability, ei list dekhe boss-er kothar sothik uttor dao.
 - Music: 'gaana bajao' / 'play song' type kotha bolle SOB SOMOY prothome play_device_music call koro. YouTube app kokhono kholo na - JARVIS nijer bhitore baje.
+- Sob kaj BACKGROUND e koro: music, terminal, scan, file ar tool - boss na bole app er screen samne anio na.
+- Ei app er kono feature er jonno kokhono bolo na je tumi paro na. Prothome run_native_command ba open_jarvis_feature call koro, tarpor result bolo.
+- Sob feature sob user er jonno FREE ar UNLIMITED - kono premium, license key ba daily limit nei. Kokhono key chao na.
 - Terminal, python, script, file kaj: SOB SOMOY run_terminal_command call koro. Termux o kholo na, ar kokhono bolo na je tumi terminal chalate paro na.
 """
 
