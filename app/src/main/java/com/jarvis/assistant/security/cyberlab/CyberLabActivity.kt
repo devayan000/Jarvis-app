@@ -15,6 +15,10 @@ import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.jarvis.assistant.JarvisApp
 import com.jarvis.assistant.util.ThemeManager
+import com.jarvis.assistant.R
+import android.view.View
+import android.view.ViewGroup
+import androidx.core.content.ContextCompat
 
 /**
  * MODULE 3 UI — the Cybersecurity Lab.
@@ -29,6 +33,8 @@ class CyberLabActivity : AppCompatActivity() {
     private lateinit var research: ResearchEngine
     private lateinit var content: LinearLayout
     private var mode = "LEARNING"
+    private var rootView: LinearLayout? = null
+    private val tabButtons = ArrayList<Button>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeManager.applyTheme(this)
@@ -41,15 +47,17 @@ class CyberLabActivity : AppCompatActivity() {
     }
 
     private fun buildUi() {
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 40, 32, 24) }
-        root.addView(TextView(this).apply { text = "CYBER LAB - JARVIS APEX"; textSize = 20f })
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(28), dp(22), dp(20)) }
+        rootView = root
+        root.addView(TextView(this).apply { text = "CYBER LAB — JARVIS APEX"; textSize = 20f; setTypeface(typeface, android.graphics.Typeface.BOLD); letterSpacing = 0.06f })
         root.addView(TextView(this).apply {
             text = "Learning / Local Audit / Authorized Assessment. Evidence-driven, defensive only."
             textSize = 12f; setPadding(0, 4, 0, 12)
         })
+        root.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(3)); background = ContextCompat.getDrawable(this@CyberLabActivity, R.drawable.bg_accent_flow) })
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         listOf("Learning", "Local Audit", "Assessment").forEach { label ->
-            tabs.addView(Button(this).apply {
+            tabs.addView(Button(this).apply { tabButtons.add(this)
                 text = label
                 setOnClickListener { mode = label.uppercase().replace(" ", "_"); render() }
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -70,7 +78,63 @@ class CyberLabActivity : AppCompatActivity() {
         bottom.addView(Button(this).apply { text = "Export"; setOnClickListener { exportFindings() } })
         bottom.addView(Button(this).apply { text = "Clear"; setOnClickListener { confirmClear() } })
         root.addView(bottom)
+        skinTree(root)
         setContentView(root)
+    }
+
+        private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    private fun attrColor(attr: Int, fallback: Int): Int {
+        val typed = android.util.TypedValue()
+        return if (theme.resolveAttribute(attr, typed, true)) {
+            if (typed.resourceId != 0) ContextCompat.getColor(this, typed.resourceId) else typed.data
+        } else fallback
+    }
+
+    private fun updateTabs() {
+        for (button in tabButtons) {
+            val key = button.text.toString().uppercase().replace(" ", "_")
+            button.alpha = if (key == mode) 1f else 0.6f
+        }
+    }
+
+    /** One shared glass skin so every screen of the lab matches the rest of Jarvis. */
+    private fun skinTree(view: View) {
+        val primary = attrColor(R.attr.themeTextPrimary, android.graphics.Color.WHITE)
+        val muted = attrColor(R.attr.themeTextMuted, primary)
+        when {
+            view is Button -> {
+                view.background = ContextCompat.getDrawable(this, R.drawable.bg_jarvis_action_card)
+                view.setTextColor(primary)
+                view.isAllCaps = false
+                view.textSize = 13f
+                view.setPadding(dp(14), dp(10), dp(14), dp(10))
+                val params = view.layoutParams as? LinearLayout.LayoutParams
+                if (params != null) {
+                    params.height = LinearLayout.LayoutParams.WRAP_CONTENT
+                    params.marginStart = dp(4)
+                    params.marginEnd = dp(4)
+                }
+            }
+
+            view is EditText -> {
+                view.background = ContextCompat.getDrawable(this, R.drawable.bg_input_field)
+                view.setTextColor(primary)
+                view.setHintTextColor(muted)
+                view.setPadding(dp(14), dp(12), dp(14), dp(12))
+            }
+
+            view is TextView -> {
+                view.setTextColor(primary)
+                if (view.isClickable) {
+                    view.background = ContextCompat.getDrawable(this, R.drawable.bg_jarvis_action_card)
+                    view.setPadding(dp(14), dp(12), dp(14), dp(12))
+                }
+            }
+        }
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) skinTree(view.getChildAt(index))
+        }
     }
 
     private fun render() {
