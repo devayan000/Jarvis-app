@@ -13,7 +13,7 @@ object LicenseManager {
 
     fun registerOnLaunch(context: Context, ownerName: String = "DEV STYLE"): Boolean = true
 
-    fun checkKey(licenseKey: String): AhonaKeys.Result = AhonaKeys.Result(true, "Everything is free - no key needed.", 0, null)
+    fun checkKey(licenseKey: String): com.jarvis.assistant.network.AhonaApi.KeyCheckResult = com.jarvis.assistant.network.AhonaApi.checkKey(licenseKey)
 
     fun activate(context: Context, licenseKey: String): ActivationOutcome =
         ActivationOutcome(true, "Everything is already unlocked for free.", "active")
@@ -28,8 +28,4 @@ object LicenseManager {
 
     fun isPremium(context: Context): Boolean = true
 
-    /** Local stand-in for the old key-check payload. */
-    object AhonaKeys {
-        data class Result(val valid: Boolean, val message: String, val seatsLeft: Int, val error: String?)
-    }
 }
