@@ -174,6 +174,18 @@ class PermissionActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !hasPermission(Manifest.permission.BLUETOOTH_CONNECT)) {
             missing.add(Manifest.permission.BLUETOOTH_CONNECT)
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            listOf(
+                Manifest.permission.READ_MEDIA_IMAGES,
+                Manifest.permission.READ_MEDIA_VIDEO,
+                Manifest.permission.READ_MEDIA_AUDIO
+            ).forEach { if (!hasPermission(it)) missing.add(it) }
+        } else {
+            listOf(
+                Manifest.permission.READ_EXTERNAL_STORAGE,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE
+            ).forEach { if (!hasPermission(it)) missing.add(it) }
+        }
 
         if (missing.isNotEmpty()) {
             allPermissionsLauncher.launch(missing.toTypedArray())
@@ -181,7 +193,7 @@ class PermissionActivity : AppCompatActivity() {
             PermissionHelper.openAccessibilitySettings(this)
         } else if (!PermissionHelper.hasOverlayPermission(this)) {
             PermissionHelper.requestOverlayPermission(this)
-        }
+        } else if (!PermissionHelper.hasAllFilesAccess(this)) { PermissionHelper.requestAllFilesAccess(this) }
     }
 
     private fun hasPermission(permission: String) = ContextCompat.checkSelfPermission(this, permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
