@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.INTERNET" />
@@ -133,6 +135,8 @@
         <activity android:name=".security.UnlockActivity" android:exported="false" android:showWhenLocked="true" android:turnScreenOn="true" />
         <activity android:name=".vision.ScreenToolsActivity" android:exported="false" />
         <service android:name=".vision.ScreenToolsService" android:exported="false" android:foregroundServiceType="mediaProjection" />
+        <service android:name=".media.MusicPlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+        <activity android:name=".media.MusicPlayerActivity" android:exported="false" android:label="Music" />
 
         <activity android:name=".share.ShareReceiverActivity" android:exported="true" android:label="Share to Jarvis" android:theme="@style/Theme.JarvisAssistant.Light">
             <intent-filter>
