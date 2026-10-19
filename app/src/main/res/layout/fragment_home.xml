@@ -123,8 +123,8 @@
 
         <View
             android:id="@+id/orbHaloRing"
-            android:layout_width="260dp"
-            android:layout_height="260dp"
+            android:layout_width="330dp"
+            android:layout_height="330dp"
             android:layout_gravity="center"
             android:background="@drawable/bg_jarvis_orb_halo" />
 
