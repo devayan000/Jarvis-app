@@ -46,8 +46,8 @@ class GitHubConnectActivity : AppCompatActivity() {
 
     private fun setVisibility(value: String) {
         preferences.githubVisibility = value
-        val selected = com.jarvis.assistant.devstudio.DevStudioUi.themeColor(this, R.attr.themeAccent)
-        val normal = com.jarvis.assistant.devstudio.DevStudioUi.themeColor(this, R.attr.themeTextPrimary)
+        val selected = DevStudioUi.themeColor(this, R.attr.themeAccent)
+        val normal = DevStudioUi.themeColor(this, R.attr.themeTextPrimary)
         findViewById<TextView>(R.id.chipPrivate).apply {
             setBackgroundResource(if (value == "private") R.drawable.bg_chip_selected else R.drawable.bg_jarvis_chip)
             setTextColor(if (value == "private") selected else normal)
