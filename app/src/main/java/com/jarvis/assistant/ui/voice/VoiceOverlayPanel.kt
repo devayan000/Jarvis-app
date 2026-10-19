@@ -31,6 +31,8 @@ class VoiceOverlayPanel(
 ) : FrameLayout(context) {
 
     private val content = LinearLayout(context)
+    private val accentStrip = View(context)
+    private val dotHalo = View(context)
     private val statusDot = View(context)
     private val statusText = TextView(context)
     private val transcriptText = TextView(context)
@@ -44,6 +46,7 @@ class VoiceOverlayPanel(
     private val sendButton = ImageView(context)
 
     private val density = resources.displayMetrics.density
+    private var stripPulse: android.animation.ObjectAnimator? = null
 
     private fun dp(value: Int): Int = (value * density).toInt()
     private fun dpf(value: Float): Float = value * density
@@ -63,6 +66,24 @@ class VoiceOverlayPanel(
 
         renderState(VoiceOverlayState.WAKE)
         renderMic(false)
+        startAmbientPulse()
+    }
+
+    /** Slow breathing glow on the accent strip so the surface feels alive. */
+    private fun startAmbientPulse() {
+        stripPulse = android.animation.ObjectAnimator.ofFloat(accentStrip, "alpha", 0.45f, 1f).apply {
+            duration = 2400L
+            repeatCount = android.animation.ValueAnimator.INFINITE
+            repeatMode = android.animation.ValueAnimator.REVERSE
+            interpolator = android.view.animation.AccelerateDecelerateInterpolator()
+            start()
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        stripPulse?.cancel()
+        stripPulse = null
+        super.onDetachedFromWindow()
     }
 
     private fun glow(color: Int, alpha: Int, radiusDp: Int, gravity: Int, dx: Int, dy: Int): View =
@@ -79,6 +100,10 @@ class VoiceOverlayPanel(
             orientation = LinearLayout.VERTICAL
             background = VoiceOverlayGlass.glassCard(dpf(30f))
             setPadding(dp(22), dp(22), dp(22), dp(22))
+            addView(accentStrip.apply {
+                background = VoiceOverlayGlass.accentStrip(dpf(2f))
+                layoutParams = LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(3)).apply { bottomMargin = dp(14) }
+            })
             addView(statusRow())
             addView(transcriptText.apply {
                 textSize = 13f
@@ -104,9 +129,16 @@ class VoiceOverlayPanel(
         LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(statusDot.apply {
-                background = VoiceOverlayGlass.dot(VoiceOverlayGlass.CYAN)
-                layoutParams = LinearLayout.LayoutParams(dp(9), dp(9))
+            addView(FrameLayout(context).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(22), dp(22))
+                addView(dotHalo.apply {
+                    background = VoiceOverlayGlass.radialGlow(VoiceOverlayGlass.CYAN, 150, dpf(11f))
+                    layoutParams = FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+                })
+                addView(statusDot.apply {
+                    background = VoiceOverlayGlass.dot(VoiceOverlayGlass.CYAN)
+                    layoutParams = FrameLayout.LayoutParams(dp(9), dp(9), Gravity.CENTER)
+                })
             })
             addView(statusText.apply {
                 textSize = 11f
@@ -133,7 +165,7 @@ class VoiceOverlayPanel(
                     setTextColor(VoiceOverlayGlass.TEXT_PRIMARY)
                     textSize = 14f
                     maxLines = 3
-                    background = VoiceOverlayGlass.pill(VoiceOverlayGlass.SEAT_FILL, 0x33FFFFFF, dpf(18f))
+                    background = VoiceOverlayGlass.fieldShell(dpf(18f))
                     setPadding(dp(14), dp(12), dp(14), dp(12))
                     inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
                     imeOptions = EditorInfo.IME_ACTION_SEND
@@ -145,13 +177,25 @@ class VoiceOverlayPanel(
                             false
                         }
                     }
+                    addTextChangedListener(object : android.text.TextWatcher {
+                        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                            val empty = s.isNullOrBlank()
+                            sendButton.alpha = if (empty) 0.55f else 1f
+                            sendButton.imageTintList = ColorStateList.valueOf(
+                                if (empty) VoiceOverlayGlass.TEXT_MUTED else VoiceOverlayGlass.CYAN
+                            )
+                        }
+                        override fun afterTextChanged(s: android.text.Editable?) {}
+                    })
                 })
                 addView(sendButton.apply {
                     layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply { leftMargin = dp(8) }
                     setImageResource(R.drawable.ic_send_up)
-                    imageTintList = ColorStateList.valueOf(VoiceOverlayGlass.CYAN)
-                    background = VoiceOverlayGlass.pill(VoiceOverlayGlass.SEAT_FILL, 0x33FFFFFF, dpf(20f))
+                    imageTintList = ColorStateList.valueOf(VoiceOverlayGlass.TEXT_MUTED)
+                    background = VoiceOverlayGlass.pill(VoiceOverlayGlass.SEAT_FILL, 0x66FFFFFF, dpf(22f))
                     setPadding(dp(10), dp(10), dp(10), dp(10))
+                    alpha = 0.55f
                     contentDescription = "Send message"
                     setOnClickListener { submit() }
                 })
@@ -201,6 +245,7 @@ class VoiceOverlayPanel(
     fun renderState(state: VoiceOverlayState) {
         statusText.text = state.label
         statusDot.background = VoiceOverlayGlass.dot(colorFor(state))
+        dotHalo.background = VoiceOverlayGlass.radialGlow(colorFor(state), 150, dpf(11f))
         statusDot.animate().cancel()
         statusDot.alpha = 1f
         if (state == VoiceOverlayState.LISTENING || state == VoiceOverlayState.SPEAKING) {
@@ -258,6 +303,7 @@ class VoiceOverlayPanel(
         val text = inputField.text.toString().trim()
         if (text.isEmpty()) return
         inputField.setText("")
+        dismissKeyboard()
         onSend(text)
     }
 
