@@ -90,18 +90,20 @@ class EdgeLightingView(context: Context) : View(context) {
 
         val brightness = brightnessFor(state) * if (reducedMotion) 0.72f else 1f
         val wave = (sin(SystemClock.uptimeMillis() / 1000f * 3.1f) * 0.5f + 0.5f)
-        val pulse = if (state == VoiceOverlayState.SPEAKING && !reducedMotion) {
-            1f + (0.10f + amplitude * 0.32f) * wave
-        } else {
-            1f
+        val pulse = when {
+            state == VoiceOverlayState.SPEAKING && !reducedMotion -> 1f + (0.12f + amplitude * 0.34f) * wave
+            !reducedMotion -> 1f + 0.05f * wave
+            else -> 1f
         }
 
         val layers = arrayOf(
-            floatArrayOf(dp(98f), 0.10f),
-            floatArrayOf(dp(64f), 0.16f),
-            floatArrayOf(dp(40f), 0.24f),
-            floatArrayOf(dp(21f), 0.34f),
-            floatArrayOf(dp(9f), 0.46f)
+            floatArrayOf(dp(112f), 0.12f),
+            floatArrayOf(dp(76f), 0.18f),
+            floatArrayOf(dp(52f), 0.26f),
+            floatArrayOf(dp(34f), 0.36f),
+            floatArrayOf(dp(21f), 0.44f),
+            floatArrayOf(dp(12f), 0.58f),
+            floatArrayOf(dp(5f), 0.92f)
         )
         for (layer in layers) {
             ringPaint.strokeWidth = layer[0] * pulse
@@ -130,11 +132,11 @@ class EdgeLightingView(context: Context) : View(context) {
     }
 
     private fun brightnessFor(value: VoiceOverlayState): Float = when (value) {
-        VoiceOverlayState.WAKE -> 1.25f
-        VoiceOverlayState.LISTENING -> 1.05f
-        VoiceOverlayState.PROCESSING -> 0.95f
-        VoiceOverlayState.SPEAKING -> 1.12f
-        VoiceOverlayState.IDLE -> 0.7f
+        VoiceOverlayState.WAKE -> 1.38f
+        VoiceOverlayState.LISTENING -> 1.16f
+        VoiceOverlayState.PROCESSING -> 1.06f
+        VoiceOverlayState.SPEAKING -> 1.26f
+        VoiceOverlayState.IDLE -> 0.84f
     }
 
     private fun dp(value: Float): Float = value * resources.displayMetrics.density
