@@ -1,5 +1,6 @@
 package com.jarvis.assistant.devstudio
 
+import com.jarvis.assistant.JarvisApp
 import com.jarvis.assistant.browser.BrowserSessionManager
 import com.jarvis.assistant.terminal.TerminalManager
 
@@ -16,12 +17,14 @@ object BrowserAutomation {
 
     data class RunResult(val ran: Boolean, val task: RuntimeTask, val verified: Boolean, val evidence: String, val output: String)
 
+    private val preferences by lazy { DevStudioPreferences(JarvisApp.instance) }
+
     val installCommand: String
         get() = "apk add --no-cache nodejs npm git chromium && " +
             "git clone --depth 1 https://github.com/sunmughan/meta-automation.git " + RUNTIME_DIR + " && " +
             "cd " + RUNTIME_DIR + " && npm install --omit=dev"
 
-    fun isEnabled(): Boolean = com.jarvis.assistant.JarvisApp.instance.devStudioPreferences.browserAutomationEnabled
+    fun isEnabled(): Boolean = preferences.browserAutomationEnabled
 
     fun taskFor(command: String): RuntimeTask {
         val t = command.lowercase()
@@ -35,16 +38,16 @@ object BrowserAutomation {
 
     /** Local runtime status - reported honestly, never assumed. */
     suspend fun runtimeStatus(): String {
-        if (!TerminalManager.isLinuxEnvReady()) return "Local Linux environment not set up yet (Terminal tool)."
+        if (!TerminalManager.isLinuxEnvReady()) return "Local Linux environment not set up yet (open the Terminal tool once)."
         val node = TerminalManager.runSuspend("node -v", 20000)
-        if (node.exitCode != 0) return "Node.js runtime not installed. Install it to enable browser automation."
+        if (node.exitCode != 0) return "Node.js runtime not installed yet."
         val installed = TerminalManager.runSuspend("test -d " + RUNTIME_DIR + " && echo present", 15000)
-        return if (installed.output.contains("present")) "Runtime ready - " + node.output.trim()
+        return if (installed.output.contains("present")) "Runtime ready - Node " + node.output.trim()
         else "Node.js ready, browser runtime not installed yet."
     }
 
     suspend fun installRuntime(onLog: (String) -> Unit): Boolean {
-        onLog("Installing browser runtime (needs a network connection and about 400 MB)...")
+        onLog("Installing browser runtime (needs a network connection and about 400 MB).")
         val result = TerminalManager.runSuspend(installCommand, 600000)
         onLog(result.output.takeLast(600))
         return result.exitCode == 0
@@ -52,7 +55,7 @@ object BrowserAutomation {
 
     /**
      * Runs one supported runtime verb. Tasks the runtime does not expose locally are
-     * returned as a plan instead of pretending they executed.
+     * reported as a plan instead of pretending they executed.
      */
     suspend fun runTask(command: String, approved: Boolean, onLog: (String) -> Unit): RunResult {
         val refusal = DevStudioRules.bypassRefusal(command)
@@ -66,7 +69,7 @@ object BrowserAutomation {
 
         val task = taskFor(command)
         if (task == RuntimeTask.PLAN_ONLY) {
-            return RunResult(false, task, false, "This action needs a supported runtime mode. Supported: status, scan, analyze.", "")
+            return RunResult(false, task, false, "This action needs a supported runtime mode. Supported modes: status, scan, analyze.", "")
         }
 
         val verb = when (task) {
@@ -89,6 +92,6 @@ object BrowserAutomation {
     }
 
     fun recordSession(url: String, title: String) {
-        runCatching { BrowserSessionManager(com.jarvis.assistant.JarvisApp.instance).recordSession(url, title) }
+        runCatching { BrowserSessionManager(JarvisApp.instance).recordSession(url, title) }
     }
 }
