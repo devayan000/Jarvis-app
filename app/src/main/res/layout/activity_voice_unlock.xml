@@ -60,26 +60,6 @@
                 android:layout_marginTop="14dp"
                 android:text="Keep Jarvis ready on the lock screen" />
 
-            <Button
-                android:id="@+id/btnEnroll"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="Enroll my voice" />
-
-            <Button
-                android:id="@+id/btnGoogle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="System voice unlock (Google Voice Match)" />
-
-            <Button
-                android:id="@+id/btnTest"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="Test the unlock screen" />
         </LinearLayout>
 
         <TextView
