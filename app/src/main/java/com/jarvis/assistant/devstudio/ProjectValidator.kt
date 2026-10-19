@@ -52,7 +52,7 @@ object ProjectValidator {
     }
 
     /** Runs npm install/build only when a local runtime exists; otherwise says so plainly. */
-    fun runBuild(projectName: String, onLog: (String) -> Unit): Pair<Boolean, String> {
+    suspend fun runBuild(projectName: String, onLog: (String) -> Unit): Pair<Boolean, String> {
         val workspace = ProjectWorkspace()
         val dir = workspace.projectDir(projectName)
         val hasPackage = java.io.File(dir, "package.json").isFile
