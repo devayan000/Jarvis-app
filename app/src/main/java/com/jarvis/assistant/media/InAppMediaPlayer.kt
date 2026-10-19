@@ -11,7 +11,7 @@ object InAppMediaPlayer {
 
     data class Outcome(val success: Boolean, val title: String?, val message: String)
 
-    fun playSong(context: Context, query: String): Outcome {
+    fun playSong(context: Context, query: String, background: Boolean = false): Outcome {
         val clean = query.trim()
         if (clean.isBlank()) return Outcome(false, null, "No song was given.")
 
@@ -23,10 +23,12 @@ object InAppMediaPlayer {
         if (match != null) {
             val index = tracks.indexOf(match)
             JarvisMusicPlayer.play(context, tracks, index)
-            runCatching {
-                context.startActivity(
-                    Intent(context, MusicPlayerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
+            if (!background) {
+                runCatching {
+                    context.startActivity(
+                        Intent(context, MusicPlayerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }
             }
             return Outcome(true, match.title, "Playing \"" + match.title + "\" by " + match.artist + " inside JARVIS's own music player.")
         }
