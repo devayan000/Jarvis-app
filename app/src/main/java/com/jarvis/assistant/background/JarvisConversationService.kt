@@ -2112,7 +2112,7 @@ class JarvisConversationService : Service() {
                     "play_device_music" -> {
                 val request = args.optString("query", "").trim().ifBlank { app.memoryManager.resolveSongQuery("my favorite song") }
                 audioPlayer?.flush()
-                val inApp = com.jarvis.assistant.media.InAppMediaPlayer.playSong(this, request)
+                val inApp = com.jarvis.assistant.media.InAppMediaPlayer.playSong(this@JarvisConversationService, request)
                 if (inApp.success) runCatching { app.memoryManager.trackSongPlay(inApp.title ?: request) }
                 result.put("success", inApp.success)
                 result.put("message", inApp.message)
@@ -2126,7 +2126,9 @@ class JarvisConversationService : Service() {
                 } else {
                 val run = com.jarvis.assistant.terminal.TerminalManager.runSuspend(command, automationToolTimeoutMs())
                 runCatching {
-                startActivity(android.content.Intent(this, com.jarvis.assistant.terminal.TerminalActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                val terminalIntent = android.content.Intent(this@JarvisConversationService, com.jarvis.assistant.terminal.TerminalActivity::class.java)
+                terminalIntent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(terminalIntent)
                 }
                 result.put("success", run.exitCode == 0)
                 result.put("exit_code", run.exitCode)
