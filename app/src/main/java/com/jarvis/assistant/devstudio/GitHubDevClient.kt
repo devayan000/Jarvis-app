@@ -29,7 +29,7 @@ class GitHubDevClient(private val token: String) {
 
     private val json = "application/json".toMediaType()
 
-    private fun call(method: String, path: String, body: JSONObject? = null): JSONObject {
+    private fun rawCall(method: String, path: String, body: JSONObject? = null): String {
         check(token.isNotBlank()) { "Connect GitHub first." }
         val builder = Request.Builder().url(if (path.startsWith("http")) path else API + path)
             .header("Accept", "application/vnd.github+json")
@@ -54,8 +54,13 @@ class GitHubDevClient(private val token: String) {
                 }
                 throw IllegalStateException(friendly)
             }
-            return if (text.isBlank()) JSONObject() else JSONObject(text)
+            return text
         }
+    }
+
+    private fun call(method: String, path: String, body: JSONObject? = null): JSONObject {
+        val text = rawCall(method, path, body)
+        return if (text.isBlank()) JSONObject() else JSONObject(text)
     }
 
     private fun encode(content: String): String =
@@ -68,9 +73,15 @@ class GitHubDevClient(private val token: String) {
     }
 
     fun listRepos(): List<String> {
-        val arr = JSONArray()
-        val body = call("GET", "/user/repos?per_page=100&sort=updated&affiliation=owner")
-        return (0 until body.length()).mapNotNull { body.optJSONObject(it)?.optString("full_name") }.filter { it.isNotBlank() }
+        val text = rawCall("GET", "/user/repos?per_page=100&sort=updated&affiliation=owner")
+        if (text.isBlank()) return emptyList()
+        val arr = JSONArray(text)
+        val found = mutableListOf<String>()
+        for (i in 0 until arr.length()) {
+            val full = arr.getJSONObject(i).optString("full_name")
+            if (full.isNotBlank()) found.add(full)
+        }
+        return found
     }
 
     fun createRepo(name: String, privateRepo: Boolean): String {
