@@ -49,7 +49,7 @@ object VoiceOverlayController {
 
         val view = VoiceOverlayPanel(
             app,
-            preferences.isVoiceOverlayKeyboardEnabled,
+            false,
             onSend = { text -> sendTyped(text) },
             onMicToggle = { toggleMic() },
             onClose = { hide() }
