@@ -531,7 +531,7 @@ class HomeFragment : Fragment() {
                                     binding.ivLiveErrorIcon.imageTintList = ColorStateList.valueOf(Color.parseColor("#F59E0B"))
                                     binding.tvLiveErrorTitle.setTextColor(Color.parseColor("#F59E0B"))
                                     binding.btnFixLiveError.setOnClickListener {
-                                        startActivity(Intent(requireContext(), com.jarvis.assistant.ui.settings.PremiumActivity::class.java))
+                                        startActivity(Intent(requireContext(), com.jarvis.assistant.ui.settings.SettingsActivity::class.java))
                                     }
                                 }
                                 else -> {
