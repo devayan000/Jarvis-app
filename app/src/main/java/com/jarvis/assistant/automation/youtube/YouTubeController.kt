@@ -57,6 +57,13 @@ object YouTubeController {
             cleanQ = fav.ifBlank { "Trending music" }
         }
 
+        // 0. IN-APP FIRST: play the song inside JARVIS itself and only leave the app if that fails.
+        val inApp = com.jarvis.assistant.media.InAppMediaPlayer.playSong(context, cleanQ)
+        if (inApp.success) {
+            android.util.Log.i("YouTubeController", "In-app playback inside JARVIS: " + inApp.message)
+            return PlayResult(true, inApp.title, inApp.message)
+        }
+
         val apiKey = explicitApiKey ?: try {
             JarvisApp.instance.youTubePreferences.youtubeApiKey
         } catch (_: Exception) { "" }
