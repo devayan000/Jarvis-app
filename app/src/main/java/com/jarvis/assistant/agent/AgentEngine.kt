@@ -222,7 +222,7 @@ object AgentEngine {
 - Google Workspace: connect once from Chat > Google Workspace, then Gmail/Calendar/Drive work.
 - Memory: Home > Saved memories; owner voice enrollment; photo memory.
 - Weather card on Home, live web search, screen share + visual tasks, multi-command sentences.
-- Premium: license activation unlocks unlimited sessions; free plan gives 30 minutes a day.
+- Every feature is free and unlimited for all users - no licence key and no daily limit.
 When a request maps to a feature, explain in 1-2 short Hindi lines how it works and execute it.
 4. Pehle request ko samjho: kya karna hai, kaunsa feature use hoga, phir turant execute karo - confusion me atko mat.
 5. Jis kaam ke liye upar feature already hai, uske liye kabhi "main nahi kar sakta / pari na" mat bolo - seedha feature use karo.
