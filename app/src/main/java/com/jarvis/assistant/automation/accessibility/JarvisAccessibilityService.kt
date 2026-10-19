@@ -208,7 +208,7 @@ class JarvisAccessibilityService : AccessibilityService() {
 
     /** Types into the focused text field of any app, like a real keyboard. */
     private fun typeIntoFocusedField(text: String, pressEnter: Boolean): Boolean {
-        val root = rootNode ?: return false
+        val root = getRootInActiveWindow() ?: return false
         val focused = root.findFocus(android.view.accessibility.AccessibilityNodeInfo.FOCUS_INPUT)
         val target = findEditable(focused) ?: findEditable(root) ?: return false
         val args = android.os.Bundle().apply {
@@ -233,7 +233,11 @@ class JarvisAccessibilityService : AccessibilityService() {
     }
 
     private fun pressEnterKey(node: android.view.accessibility.AccessibilityNodeInfo) {
-        val entered = node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_IME_ENTER)
+        val entered = if (android.os.Build.VERSION.SDK_INT >= 30) {
+            node.performAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+        } else {
+            false
+        }
         if (!entered) {
             runCatching {
                 node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
