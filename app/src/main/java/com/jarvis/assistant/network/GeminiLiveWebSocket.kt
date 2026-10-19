@@ -682,6 +682,48 @@ class GeminiLiveWebSocket(
                                 put("properties", JSONObject())
                             })
                         })
+                        // 22. run_native_command - every instant phone command JARVIS already ships
+                        put(JSONObject().apply {
+                            put("name", "run_native_command")
+                            put("description", "Runs ANY instant phone command from JARVIS own native command pack: torch on/off, volume up/down/mute, brightness up/down, lock phone, screenshot, next/previous/pause music, opening any installed app or settings page, going home, reading the time or date. ALWAYS call this before telling the user a phone action is not possible.")
+                            put("parameters", JSONObject().apply {
+                                put("type", "OBJECT")
+                                put("properties", JSONObject().apply {
+                                    put("command", JSONObject().apply {
+                                        put("type", "STRING")
+                                        put("description", "The user command in their own words, for example torch on koro, screenshot nao, phone lock koro, volume barabo, settings kholo.")
+                                    })
+                                })
+                                put("required", JSONArray().put("command"))
+                            })
+                        })
+
+                        // 23. open_jarvis_feature - every in-app feature screen
+                        put(JSONObject().apply {
+                            put("name", "open_jarvis_feature")
+                            put("description", "Opens one of JARVIS own feature screens. Keys: cyberlab, scanner, qr, medialibrary, musicplayer, memories, memory, photomemory, workspace, timemachine, decisiondna, debate, autopsy, pluginlab, apkagent, battery, backgroundremover, fileorganizer, screentools, browseragent, projectplanner, promptlab, personality, voice, orbvisual, privacyshield, handsfree, updates, notificationbriefing, creatorrepo, settings. Call it whenever the user wants to open, start or check one of these features instead of saying it is not possible.")
+                            put("parameters", JSONObject().apply {
+                                put("type", "OBJECT")
+                                put("properties", JSONObject().apply {
+                                    put("feature", JSONObject().apply {
+                                        put("type", "STRING")
+                                        put("description", "Feature key or the user own words, for example cyber lab, qr scanner, my memories, gmail, apk agent, background remover.")
+                                    })
+                                })
+                                put("required", JSONArray().put("feature"))
+                            })
+                        })
+
+                        // 24. my_features - the truthful capability list
+                        put(JSONObject().apply {
+                            put("name", "my_features")
+                            put("description", "Returns the real, complete feature list of JARVIS plus every screen it can open. Call this whenever the user asks what you can do, what your features are, or whether you can do something, then answer strictly from this list.")
+                            put("parameters", JSONObject().apply {
+                                put("type", "OBJECT")
+                                put("properties", JSONObject())
+                            })
+                        })
+
 
 
                     })
