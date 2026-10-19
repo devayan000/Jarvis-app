@@ -160,7 +160,6 @@
                 android:layout_marginTop="14dp"
                 android:padding="12dp"
                 android:background="?attr/themeInputBg"
-                android:background="?attr/themeInputBg"
                 android:textColor="?attr/themeTextPrimary"
                 android:textSize="13sp"
                 android:text="Repository for publishing" />
