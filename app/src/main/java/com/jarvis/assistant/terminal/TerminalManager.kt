@@ -179,7 +179,7 @@ object TerminalManager {
             if (detached) {
                 // Trailing "&": bots and servers keep running in the background.
                 val logFile = File(workspaceDir(), "background.log")
-                out.appendLine("Ekhon background e cholche (pid " + proc.pid() + ").")
+                out.appendLine("Ekhon background e cholche.")
                 out.appendLine("Live output: " + logFile.absolutePath)
                 val pump = Thread {
                     runCatching {
