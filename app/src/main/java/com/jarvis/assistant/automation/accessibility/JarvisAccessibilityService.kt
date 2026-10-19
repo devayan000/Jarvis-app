@@ -43,6 +43,11 @@ class JarvisAccessibilityService : AccessibilityService() {
         fun isRunning(): Boolean = instance != null
         fun isEnabled(): Boolean = instance != null
 
+        /** DEV STYLE: keyboard-free typing - Jarvis types and searches in whatever app is in front. */
+        fun typeText(text: String, pressEnter: Boolean): Boolean = instance?.typeIntoFocusedField(text, pressEnter) ?: false
+
+        fun isAccessibilityReady(): Boolean = instance != null
+
         fun triggerWhatsAppSend(targetText: String? = null) {
             instance?.armWhatsAppSend(targetText)
         }
@@ -200,6 +205,41 @@ class JarvisAccessibilityService : AccessibilityService() {
     private var deleteForEveryone = false
     private var whatsAppDeleteArmTime = 0L
     private var deleteStage = 0
+
+    /** Types into the focused text field of any app, like a real keyboard. */
+    private fun typeIntoFocusedField(text: String, pressEnter: Boolean): Boolean {
+        val root = rootNode ?: return false
+        val focused = root.findFocus(android.view.accessibility.AccessibilityNodeInfo.FOCUS_INPUT)
+        val target = findEditable(focused) ?: findEditable(root) ?: return false
+        val args = android.os.Bundle().apply {
+            putCharSequence(
+                android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
+                text
+            )
+        }
+        val typed = target.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        if (typed && pressEnter) pressEnterKey(target)
+        return typed
+    }
+
+    private fun findEditable(node: android.view.accessibility.AccessibilityNodeInfo?): android.view.accessibility.AccessibilityNodeInfo? {
+        val current = node ?: return null
+        if (current.isEditable) return current
+        for (i in 0 until current.childCount) {
+            val found = findEditable(current.getChild(i))
+            if (found != null) return found
+        }
+        return null
+    }
+
+    private fun pressEnterKey(node: android.view.accessibility.AccessibilityNodeInfo) {
+        val entered = node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_IME_ENTER)
+        if (!entered) {
+            runCatching {
+                node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+            }
+        }
+    }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
