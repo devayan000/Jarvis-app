@@ -32,8 +32,8 @@
   }
   speaking-orb {
       display: block;
-      width: min(74vw, 30vh);
-      min-width: 148px;
+      width: min(90vw, 48vh);
+      min-width: 216px;
       margin: 0 auto;
       cursor: pointer;
     }
@@ -49,7 +49,53 @@
   (() => {
     if (customElements.get('speaking-orb')) return;
     const names = ['listening', 'speaking'];
-    const colors = [[190,242,100],[52,211,153]];
+        // Theme aware palette: the orb follows the app theme (and a custom accent) so it
+    // never reads as a flat, unreadable blob on a light or custom background.
+    const themeParams = (function () { try { return new URLSearchParams(location.search || ''); } catch (e) { return new URLSearchParams(''); } })();
+    let themeKey = String(themeParams.get('theme') || 'light').toLowerCase();
+    let accentHex = themeParams.get('accent') || '';
+    const hexToRgb = function (hex) {
+      const m = /^#?([0-9a-fA-F]{6})$/.exec(String(hex || '').trim());
+      if (!m) return null;
+      const n = parseInt(m[1], 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    };
+    const mixRgb = function (a, b, k) { return [0, 1, 2].map(function (i) { return Math.round(a[i] + (b[i] - a[i]) * k); }); };
+    const luma = function (c) { return (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255; };
+    const PALETTES = { dark: [[196, 246, 108], [62, 226, 162]], light: [[74, 156, 62], [10, 122, 104]], sunset: [[208, 96, 44], [190, 62, 130]] };
+    const isLightTheme = function (key, accent) {
+      if (key === 'dark' || key === 'red') return false;
+      if (key === 'custom') { const c = hexToRgb(accent); return c ? luma(c) > 0.55 : true; }
+      return true;
+    };
+    const paletteFor = function (key, accent) {
+      if (key === 'custom') {
+        const a = hexToRgb(accent);
+        if (a) return luma(a) > 0.55 ? [mixRgb(a, [16, 48, 24], 0.58), mixRgb(a, [6, 34, 66], 0.62)] : [mixRgb(a, [255, 255, 255], 0.34), mixRgb(a, [170, 228, 255], 0.36)];
+      }
+      return PALETTES[key] || (isLightTheme(key) ? PALETTES.light : PALETTES.dark);
+    };
+    let colors = paletteFor(themeKey, accentHex);
+    window.JarvisOrbTheme = {
+      set: function (key, accent) {
+        themeKey = String(key || 'light').toLowerCase();
+        if (accent) accentHex = String(accent);
+        colors = paletteFor(themeKey, accentHex);
+        window.__jarvisOrbInk();
+      }
+    };
+    window.__jarvisOrbInk = function () {
+      const el = document.getElementById('orb');
+      const light = isLightTheme(themeKey, accentHex);
+      if (el) {
+        el.style.setProperty('--cap', light ? '#12240f' : '#f2ffe4');
+        el.style.setProperty('--cap-dim', light ? 'rgba(18,36,15,.72)' : 'rgba(242,255,228,.72)');
+        el.style.setProperty('--cap-user', light ? '#8a5620' : '#ffd6a8');
+      }
+      document.documentElement.style.setProperty('--ink', light ? '#12240f' : '#eaffd6');
+      document.documentElement.style.setProperty('--mute', light ? 'rgba(18,36,15,.66)' : '#c3e39a');
+    };
+    window.__jarvisOrbInk();
     const SPK = 1;
     const cache = new Map();
 
@@ -64,7 +110,7 @@
       return cache.get(count);
     };
 
-    const autoCount = () => matchMedia('(pointer: coarse)').matches ? 4000 : 8000;
+    const autoCount = () => 60000;
     const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
     const ease = p => p * p * (3 - 2 * p);
 
@@ -164,7 +210,7 @@
       get state(){const v=this.getAttribute('state');return names.includes(v)?v:'listening';}
       set state(v){this.setAttribute('state',v);}
       get level(){const n=Number(this.getAttribute('level')??'.5');return Number.isFinite(n)?clamp(n):.5;}
-      get particles(){const n=parseInt(this.getAttribute('particles'),10);return Number.isFinite(n)?clamp(n,200,20000):(this.auto??=this.gl?autoCount():1000);}
+      get particles(){const n=parseInt(this.getAttribute('particles'),10);return Number.isFinite(n)?clamp(n,200,150000):(this.auto??=this.gl?autoCount():1000);}
       attributeChangedCallback(){if(this.ctx)this.setAttribute('aria-label',`Assistant Orb`);}
 
       say(text, {words, audio, voice} = {}) {
@@ -221,7 +267,7 @@
       tick=(now)=>{
         if(this.hasAttribute('recording'))return;
         const dt=this.last?Math.min((now-this.last)/1000,.05):0;this.last=now;this.time+=dt;
-        if(!this.hasAttribute('particles')&&dt){this.slow=dt>.025?this.slow+1:0;if(this.slow>30&&this.auto>1600){this.auto=Math.max(1600,Math.round(this.auto*.6));this.slow=0;}}
+        if(!this.hasAttribute('particles')&&dt){this.slow=dt>.025?this.slow+1:0;if(this.slow>120&&this.auto>60000){this.auto=Math.max(60000,Math.round(this.auto*.6));this.slow=0;}}
         const k=1-Math.exp(-dt*7);
         this.weights=this.weights.map((w,i)=>w+((names[i]===this.state?1:0)-w)*k);
         const L=this.line;let raw=0,lt=0;
@@ -305,12 +351,12 @@
         const ctx=this.ctx,size=this.canvas.width;if(!size)return;
         const unit=size/720;ctx.setTransform(unit,0,0,unit,0,0);ctx.clearRect(0,0,720,720);
         const rgb=[0,1,2].map(c=>Math.round(colors.reduce((s,col,i)=>s+col[c]*w[i],0))),color=rgb.join(',');
-        const ws=w[SPK],glow=.145+.095*env*ws;
-        const halo=ctx.createRadialGradient(360,360,10,360,360,320+36*env*ws);
+        const ws=w[SPK],glow=.215+.15*env*ws;
+        const halo=ctx.createRadialGradient(360,360,10,360,360,340+46*env*ws);
         halo.addColorStop(0,`rgba(${color},${glow})`);halo.addColorStop(.57,`rgba(${color},${glow*.47})`);halo.addColorStop(1,`rgba(${color},0)`);
         ctx.fillStyle=halo;ctx.fillRect(0,0,720,720);
-        const count=Math.min(20000,Math.round(this.particles*2)),seeds=seedsFor(count);
-        const fine=Math.max(.6,Math.pow(1000/count,.55)*1.7),light=Math.min(1,Math.pow(1000/(count*fine*fine),.35)*1.6);
+        const count=Math.min(120000,Math.round(this.particles*2)),seeds=seedsFor(count);
+        const fine=Math.max(.62,Math.pow(1000/count,.55)*1.8),light=Math.min(1.35,Math.pow(1000/(count*fine*fine),.3)*2.7);
         if(!this.buf||this.buf.length<count*5)this.buf=new Float32Array(count*5);
         const buf=this.buf,[w0,w1]=w,spin=t*.23,cs=Math.cos(spin),sn=Math.sin(spin),wave=8+this.level*22;
         const rings=onsets.map(o=>{const a=t-o;return {h:-1.15+a*2.1,g:Math.pow(1-a/1.2,2)};});
@@ -318,19 +364,19 @@
           const p=seeds[i];let vx=0,vy=0,vz=0,lit=0;
           if(w0>.001){
             const x=p.x*cs+p.z*sn,z=p.z*cs-p.x*sn;
-            const r=(192+Math.sin(p.y*11-t*3+p.a*.03)*wave+Math.sin(p.a*.17+t*2)*5)*w0;
+            const r=(236+Math.sin(p.y*11-t*3+p.a*.03)*wave+Math.sin(p.a*.17+t*2)*5)*w0;
             vx+=x*r;vy+=p.y*r;vz+=z*r;
           }
           if(w1>.001){
             const x=p.x*cs+p.z*sn,z=p.z*cs-p.x*sn;
             const lobe=Math.sin(x*2.3+t*1.4)*Math.sin(p.y*2.9-t*1.1)*Math.cos(z*2.1+t*.8);
-            let r=184+16*env+lobe*(5+19*env)+Math.sin(p.y*7-t*2.2)*3*env;
+            let r=226+18*env+lobe*(6+20*env)+Math.sin(p.y*7-t*2.2)*3.5*env;
             for(const R of rings){const d=(p.y-R.h)/.15,g=Math.exp(-d*d)*R.g;r+=7*g;lit+=g;}
             vx+=x*r*w1;vy+=p.y*r*w1;vz+=z*r*w1;lit*=w1;
           }
-          const depth=(vz+240)/480,persp=850/(850-vz),alpha=.22+.72*depth+.35*env*ws;
+          const depth=(vz+240)/480,persp=850/(850-vz),alpha=.3+.78*depth+.42*env*ws;
           const r=(.8+depth*1.35)*(.75+.25*Math.sin(p.a+t*1.6))*fine*(1+.5*Math.min(1,lit)),o=i*5;
-          buf[o]=(360+vx*persp)*unit;buf[o+1]=(360+vy*persp)*unit;buf[o+2]=r*9*unit;
+          buf[o]=(360+vx*persp)*unit;buf[o+1]=(360+vy*persp)*unit;buf[o+2]=r*11*unit;
           buf[o+3]=Math.min(1,(alpha+1.2*lit)*light);buf[o+4]=vz>75||lit>.25?(Math.max(alpha-.5,0)+lit*.8)*.75*light:0;
         }
         if(this.gl)this.drawGL(buf,count,rgb,size);else this.draw2D(buf,count,color,size);
