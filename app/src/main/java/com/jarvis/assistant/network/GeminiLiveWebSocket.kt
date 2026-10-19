@@ -315,6 +315,38 @@ class GeminiLiveWebSocket(
                             })
                         })
 
+                        // 4b. play_device_music - the FIRST choice for every music request
+                        put(JSONObject().apply {
+                            put("name", "play_device_music")
+                            put("description", "Plays a song INSIDE JARVIS's own built-in music player - a song stored on the device, or an in-app player. ALWAYS call this FIRST whenever the user asks to play, put on, or change a song, music, or track. This never opens the YouTube app or any other music app, and you must never tell the user you cannot play music by yourself.")
+                            put("parameters", JSONObject().apply {
+                                put("type", "OBJECT")
+                                put("properties", JSONObject().apply {
+                                    put("query", JSONObject().apply {
+                                        put("type", "STRING")
+                                        put("description", "Song title, singer, or what the user asked for, e.g. \"Tum Hi Ho Arijit Singh\", \"my favourite song\".")
+                                    })
+                                })
+                                put("required", JSONArray().put("query"))
+                            })
+                        })
+
+                        // 4c. run_terminal_command - JARVIS's own terminal, never Termux
+                        put(JSONObject().apply {
+                            put("name", "run_terminal_command")
+                            put("description", "Runs a real shell command in JARVIS's OWN built-in Linux terminal (python3, node, pip and package installs work) and returns the actual output. Use this for every script, python, coding, file or package task, including writing a script file first (cat > file << 'EOF' ... EOF) and then running it. NEVER open or type into Termux or any other terminal app, and never say that you cannot run terminal commands yourself.")
+                            put("parameters", JSONObject().apply {
+                                put("type", "OBJECT")
+                                put("properties", JSONObject().apply {
+                                    put("command", JSONObject().apply {
+                                        put("type", "STRING")
+                                        put("description", "The exact shell command to run, e.g. \"python3 bot.py\" or \"pip install requests\".")
+                                    })
+                                })
+                                put("required", JSONArray().put("command"))
+                            })
+                        })
+
                         // 5. search_youtube
                         put(JSONObject().apply {
                             put("name", "search_youtube")
