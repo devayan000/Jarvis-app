@@ -44,8 +44,13 @@ object DevStudioRules {
         "jarvis-" + sanitizeProjectName(projectName) + "-" + date + ".zip"
 
     fun extractJson(raw: String): String {
-        val cleaned = raw.trim().removePrefix("\u0060\u0060\u0060json").removePrefix("\u0060\u0060\u0060").trim()
-        val body = if (cleaned.contains("\u0060\u0060\u0060")) cleaned.substringBefore("\u0060\u0060\u0060") else cleaned
+        var body = raw.replace("```json", "```")
+        val fence = body.indexOf("```")
+        if (fence >= 0) {
+            val open = body.indexOf('\n', fence)
+            val close = body.indexOf("```", fence + 3)
+            body = if (open > fence && close > open) body.substring(open + 1, close) else body.replace("```", " ")
+        }
         val start = body.indexOf('{')
         val end = body.lastIndexOf('}')
         return if (start >= 0 && end > start) body.substring(start, end + 1) else body.trim()
