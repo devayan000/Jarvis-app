@@ -33,24 +33,14 @@ object InAppMediaPlayer {
             return Outcome(true, match.title, "Playing \"" + match.title + "\" by " + match.artist + " inside JARVIS's own music player.")
         }
 
-        val online = resolveOnline(context, clean)
-            ?: return Outcome(false, null, "Nothing on this device matched \"$clean\" and no online match was found.")
-
-        val media = com.jarvis.assistant.media.web.MediaResolver.Media.YouTube(online.first, null)
-        runCatching {
-            context.startActivity(
-                com.jarvis.assistant.media.web.MediaResolver.intent(context, media)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
+        // DEV STYLE: songs come from the phone's own storage and play in the background.
+        // A song request never opens a web page or switches to another app.
+        val close = tracks.take(5).joinToString(", ") { it.title }
+        val message = if (tracks.isEmpty()) {
+            "Tomar storage er gan ekhono index hoy nai. Media Library ekbar kholo - Jarvis tomar download kora gan nijer player e bajabe."
+        } else {
+            "Device e \"" + clean + "\" paowa gelo na. Tomar library te ache: " + close + ". Naam bolo, nijer player e bajabo."
         }
-        return Outcome(true, online.second, "Playing \"" + online.second + "\" inside JARVIS's own in-app player.")
-    }
-
-    private fun resolveOnline(context: Context, query: String): Pair<String, String>? {
-        val key = runCatching { com.jarvis.assistant.JarvisApp.instance.youTubePreferences.youtubeApiKey }.getOrDefault("")
-        return runCatching { com.jarvis.assistant.automation.youtube.YouTubeApiClient.searchTopVideo(key, query) }
-            .getOrNull()
-            ?.takeIf { it.videoId.isNotBlank() }
-            ?.let { it.videoId to it.title }
+        return Outcome(false, null, message)
     }
 }
