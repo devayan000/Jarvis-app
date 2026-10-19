@@ -353,7 +353,7 @@ colors[1] = SPEAK_PINK;
       paint(t,w,{env,onsets}){
         const ctx=this.ctx,size=this.canvas.width;if(!size)return;
         const unit=size/720;ctx.setTransform(unit,0,0,unit,0,0);ctx.clearRect(0,0,720,720);
-        const rgb=[0,1,2].map(c=>Math.round(colors.reduce((s,col,i)=>s+col[c]*w[i],0))),color=rgb.join(',');
+        const baseRgb=[0,1,2].map(c=>Math.round(colors.reduce((s,col,i)=>s+col[c]*w[i],0)));const rgb=baseRgb.map((v,i)=>Math.round(v+(SPEAK_PINK[i]-v)*clamp(w[SPK]||0,0,1))),color=rgb.join(',');
         const ws=w[SPK],glow=.215+.15*env*ws;
         const halo=ctx.createRadialGradient(360,360,10,360,360,340+46*env*ws);
         halo.addColorStop(0,`rgba(${color},${glow})`);halo.addColorStop(.57,`rgba(${color},${glow*.47})`);halo.addColorStop(1,`rgba(${color},0)`);
