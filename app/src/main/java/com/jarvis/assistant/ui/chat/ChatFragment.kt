@@ -184,10 +184,6 @@ class ChatFragment : Fragment() {
 
         // Premium speech pause/resume toggle (DEV HUB removed — no GitHub/Vercel keys in-app)
         binding.chipMode.setOnClickListener {
-            if (!com.jarvis.assistant.security.InstallationManager.isPremium(requireContext())) {
-                Toast.makeText(requireContext(), "Pause / Resume is a Premium feature", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
             if (!com.jarvis.assistant.background.JarvisConversationService.isSessionOn.value) {
                 Toast.makeText(requireContext(), "Start Jarvis first", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
