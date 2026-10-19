@@ -45,7 +45,9 @@ class CommandExecutor(
                 if (localTracks.isNotEmpty() && localIndex >= 0) {
                     com.jarvis.assistant.media.JarvisMusicPlayer.play(ctx, localTracks, localIndex)
                     return@withContext "Chalo Sir, apnar library theke " + localTracks[localIndex].title + " play korchi"
-                }                val resolvedSong = memoryManager.resolveSongQuery(command.query)
+                }
+
+                val resolvedSong = memoryManager.resolveSongQuery(command.query)
                 memoryManager.trackSongPlay(resolvedSong)
                 youtubeManager.playVideo(resolvedSong)
             }
