@@ -198,6 +198,10 @@ class SettingsFragment : Fragment() {
             startActivity(Intent(requireContext(), ApiConnectionActivity::class.java))
         }
 
+        binding.rowDevStudio.setOnClickListener {
+            startActivity(Intent(requireContext(), com.jarvis.assistant.ui.devstudio.DevStudioActivity::class.java))
+        }
+
         binding.rowMemory.setOnClickListener {
             startActivity(Intent(requireContext(), MemoryActivity::class.java))
         }
