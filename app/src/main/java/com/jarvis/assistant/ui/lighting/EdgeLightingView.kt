@@ -22,12 +22,16 @@ import kotlin.math.sin
 class EdgeLightingView(context: Context) : View(context) {
 
     companion object {
+        // DEV STYLE: warm orange melting into magenta, violet, blue and cyan - like the reference.
         val SPECTRUM = intArrayOf(
-            VoiceOverlayGlass.CYAN,
-            VoiceOverlayGlass.BLUE,
-            VoiceOverlayGlass.VIOLET,
+            0xFFFF6A1A.toInt(),
+            0xFFE91E63.toInt(),
             VoiceOverlayGlass.MAGENTA,
-            VoiceOverlayGlass.CYAN
+            VoiceOverlayGlass.VIOLET,
+            0xFF2F6BFF.toInt(),
+            VoiceOverlayGlass.CYAN,
+            0xFF19D2E8.toInt(),
+            0xFFFF6A1A.toInt()
         )
         private const val FRAME_MS = 33L
     }
@@ -97,13 +101,13 @@ class EdgeLightingView(context: Context) : View(context) {
         }
 
         val layers = arrayOf(
-            floatArrayOf(dp(112f), 0.12f),
-            floatArrayOf(dp(76f), 0.18f),
-            floatArrayOf(dp(52f), 0.26f),
-            floatArrayOf(dp(34f), 0.36f),
-            floatArrayOf(dp(21f), 0.44f),
-            floatArrayOf(dp(12f), 0.58f),
-            floatArrayOf(dp(5f), 0.92f)
+            floatArrayOf(dp(156f), 0.16f),
+            floatArrayOf(dp(108f), 0.24f),
+            floatArrayOf(dp(74f), 0.34f),
+            floatArrayOf(dp(50f), 0.46f),
+            floatArrayOf(dp(32f), 0.58f),
+            floatArrayOf(dp(18f), 0.74f),
+            floatArrayOf(dp(7f), 1.00f)
         )
         for (layer in layers) {
             ringPaint.strokeWidth = layer[0] * pulse
