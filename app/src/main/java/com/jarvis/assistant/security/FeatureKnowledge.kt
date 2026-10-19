@@ -31,10 +31,10 @@ object FeatureKnowledge {
         "QR/barcode scanner with OCR, multi-command sentences",
         "On-Guard thief watch and official device lock (Device Administrator)",
         "Overlay avatar and pastel rainbow edge lighting on the wake word",
-        "Premium: unlimited sessions; creator master key unlocks everything",
+        "Every feature is free and unlimited for every user - no licence key, no daily limit",
         "Plugin Lab: install new skills as JSON plugins - self-evolving, hot-reloaded",
         "In-app media viewer: YouTube and Instagram play right inside Jarvis",
-        "Premium media HUD over YouTube: skip ad, like, subscribe, fullscreen",
+        "Media HUD over YouTube: skip ad, like, subscribe, fullscreen",
         "APK Agent: import any APK - truthful analysis and one-question-at-a-time changes",
         "In-app music player: songs, favourites and playlists from this device play inside Jarvis",
         "Skill registry: verified native skills + reviewed external skill libraries"
@@ -43,12 +43,12 @@ object FeatureKnowledge {
     private val whatsNew = listOf(
         "10000+ multilingual command pack - instant fast responses",
         "Pastel rainbow edge lighting on 'Hey Jarvis' - works over other apps too",
-        "Premium QR scanner design",
+        "Glass QR scanner design",
         "Creator master key AHONA-I-LOVE-YOU now works everywhere",
         "Creator-only 'test all features' command with a full report",
         "Jarvis knows its creator (Ayan Sir, 16) and its full feature list",
         "Plugin Lab: install new skills as plugins without an app update",
-        "YouTube and Instagram play inside the app with the premium media viewer",
+        "YouTube and Instagram play inside the app with the built-in media viewer",
         "Custom AI endpoints: any prompt-URL or OpenAI-style API now works reliably",
         "APK Agent: real on-device APK analysis with skill registry and risk review"
     )
