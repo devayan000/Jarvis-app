@@ -2,6 +2,7 @@ package com.jarvis.assistant.devstudio
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -57,13 +58,13 @@ class DevStudioRulesTest {
         assertTrue(DevStudioRules.bypassRefusal("captcha bypass kore login koro") != null)
         assertTrue(DevStudioRules.bypassRefusal("anti-bot protection bypass") != null)
         assertTrue(DevStudioRules.bypassRefusal("brute force the login") != null)
-        assertEquals(null, DevStudioRules.bypassRefusal("google e search koro"))
+        assertNull(DevStudioRules.bypassRefusal("google e search koro"))
     }
 
     @Test
     fun credentialsAreNeverWrittenIntoCode() {
         val token = "ghp_1234567890abcdef"
-        assertTrue(DevStudioRules.containsSecret("val key = "$token"", listOf(token)))
-        assertFalse(DevStudioRules.containsSecret("val key = readConfig()", listOf(token)))
+        assertTrue(DevStudioRules.containsSecret("storeKey(" + token + ")", listOf(token)))
+        assertFalse(DevStudioRules.containsSecret("storeKey(readConfig())", listOf(token)))
     }
 }
