@@ -62,7 +62,8 @@
     };
     const mixRgb = function (a, b, k) { return [0, 1, 2].map(function (i) { return Math.round(a[i] + (b[i] - a[i]) * k); }); };
     const luma = function (c) { return (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255; };
-    const PALETTES = { dark: [[196, 246, 108], [62, 226, 162]], light: [[74, 156, 62], [10, 122, 104]], sunset: [[208, 96, 44], [190, 62, 130]] };
+    const SPEAK_PINK = [255, 79, 163]; // DEV STYLE: speaking state colour (pink)
+const PALETTES = { dark: [[196, 246, 108], [62, 226, 162]], light: [[74, 156, 62], [10, 122, 104]], sunset: [[208, 96, 44], [190, 62, 130]] };
     const isLightTheme = function (key, accent) {
       if (key === 'dark' || key === 'red') return false;
       if (key === 'custom') { const c = hexToRgb(accent); return c ? luma(c) > 0.55 : true; }
@@ -76,6 +77,7 @@
       return PALETTES[key] || (isLightTheme(key) ? PALETTES.light : PALETTES.dark);
     };
     let colors = paletteFor(themeKey, accentHex);
+colors[1] = SPEAK_PINK;
     window.JarvisOrbTheme = {
       set: function (key, accent) {
         themeKey = String(key || 'light').toLowerCase();
