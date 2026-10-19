@@ -29,9 +29,13 @@ class TerminalActivity : AppCompatActivity() {
             addView(out, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         val input = EditText(this).apply {
-            hint = "sh command"
-            setSingleLine(true)
-            imeOptions = EditorInfo.IME_ACTION_GO
+            hint = "sh command - Enter for a new line, RUN to execute"
+            setSingleLine(false)
+            maxLines = 6
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            imeOptions = EditorInfo.IME_FLAG_NO_ENTER_ACTION
         }
         val run = Button(this).apply { text = "Run" }
         val bottom = LinearLayout(this).apply {
