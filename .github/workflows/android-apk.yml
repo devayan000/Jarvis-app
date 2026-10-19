@@ -87,6 +87,16 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Verify the APK signature
+        if: success()
+        run: |
+          set -euo pipefail
+          APK=$(find app/build/outputs/apk -type f -name '*.apk' -print -quit)
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -1)
+          if [ -z "$BT" ]; then BT=/usr/local/lib/android/sdk/build-tools/34.0.0; fi
+          "$BT/apksigner" verify --print-certs "$APK" | tee apk-cert.txt
+          echo "Signing certificate SHA-256 printed above."
+
       - name: Show the APK checksum
         if: success()
         run: |
@@ -107,9 +117,9 @@ jobs:
           NAME="Jarvis-${GITHUB_RUN_NUMBER}.apk"
           NOTES="Direct install: download the .apk asset below - there is no zip to unpack. Signed with the project's permanent release key. The SHA-256 is printed in this run's log and attached as apk-sha256.txt."
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK#$NAME" apk-sha256.txt --clobber
+            gh release upload "$TAG" "$APK#$NAME" apk-sha256.txt apk-cert.txt --clobber
           else
-            gh release create "$TAG" "$APK#$NAME" apk-sha256.txt \
+            gh release create "$TAG" "$APK#$NAME" apk-sha256.txt apk-cert.txt \
               --target "${GITHUB_REF_NAME}" \
               --title "Jarvis APK - build ${GITHUB_RUN_NUMBER}" \
               --notes "$NOTES"
