@@ -103,7 +103,13 @@ object FastCommandRouter {
             "OPEN_MESSAGES" -> executor.execute(JarvisCommand.OpenApp("com.google.android.apps.messaging"))
             "OPEN_PHONE" -> executor.execute(JarvisCommand.OpenApp("com.google.android.dialer"))
             "OPEN_FILES" -> executor.execute(JarvisCommand.OpenApp("com.google.android.apps.nbu.files"))
-            "OPEN_MUSIC" -> executor.execute(JarvisCommand.OpenApp("com.google.android.apps.youtube.music"))
+            "OPEN_MUSIC" -> {
+                // DEV STYLE: a song request always plays inside JARVIS itself - local file first,
+                // then the in-app viewer. The YouTube / YouTube Music apps are never opened.
+                val outcome = com.jarvis.assistant.media.InAppMediaPlayer.playSong(app, rawText, background = true)
+                if (outcome.success) outcome.message
+                else "Ei gaan ta device e pawa gelo na, Sir - nijer music library te add kore abar bolen."
+            }
             "SCREENSHOT" -> {
                 val shot = Intent(app, com.jarvis.assistant.vision.ScreenToolsActivity::class.java).putExtra("mode", "screenshot")
                 if (launch(app, shot)) "Screenshot nicchi, Sir — Android er ek consent dilam niyo, 'Allow' chapun." else "Screenshot shuru kora gelo na, Sir."
