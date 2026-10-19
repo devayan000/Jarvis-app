@@ -145,6 +145,8 @@ class CyberLabActivity : AppCompatActivity() {
             else -> renderAssessment()
         }
         renderFindings()
+        skinTree(content)
+        updateTabs()
     }
 
     private fun renderLearning() {
