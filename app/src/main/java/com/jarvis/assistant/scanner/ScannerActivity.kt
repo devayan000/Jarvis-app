@@ -81,7 +81,49 @@ class ScannerActivity : AppCompatActivity() {
             }
         }
         container.addView(resultText)
+        container.addView(bottomBar())
         setContentView(container)
+    }
+
+    /** DEV STYLE: every Jarvis screen keeps the same bottom navigation. */
+    private fun bottomBar(): LinearLayout {
+        val density = resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).toInt()
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER
+            setPadding(0, dp(10), 0, dp(2))
+        }
+        fun addItem(label: String, active: Boolean, action: (() -> Unit)?) {
+            bar.addView(TextView(this).apply {
+                text = label
+                textSize = 12f
+                gravity = android.view.Gravity.CENTER
+                typeface = if (active) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
+                setTextColor(if (active) 0xFFFFFFFF.toInt() else 0xFFB9AEE0.toInt())
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = dp(16).toFloat()
+                    setColor(if (active) 0x33FFFFFF else 0x00000000)
+                }
+                setPadding(dp(10), dp(8), dp(10), dp(8))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                if (action != null) setOnClickListener { action() }
+            })
+        }
+        addItem("Home", false) { openTab(null) }
+        addItem("Chat", false) { openTab("chat") }
+        addItem("Scan", true, null)
+        addItem("Settings", false) {
+            startActivity(android.content.Intent(this, com.jarvis.assistant.ui.settings.SettingsActivity::class.java))
+        }
+        return bar
+    }
+
+    private fun openTab(tab: String?) {
+        val intent = android.content.Intent(this, com.jarvis.assistant.ui.home.MainActivity::class.java)
+        if (tab != null) intent.putExtra("open_tab", tab)
+        startActivity(intent)
+        finish()
     }
 
     private fun startCamera() {
