@@ -34,7 +34,7 @@ object DevStudioAi {
         val apiKey = prefs.apiKey.trim()
         val endpoint = EndpointConfig.httpEndpoint(apiKey, prefs.customEndpoint)
         if (endpoint != null) {
-            return@withContext HttpChatClient.ask(endpoint, prompt, apiKey, prefs.customChatModel)
+            return@withContext HttpChatClient().ask(endpoint, prompt, apiKey, prefs.customChatModel)
         }
         if (apiKey.isNotBlank()) return@withContext gemini(apiKey, prefs.customChatModel, prompt)
         throw IllegalStateException("Connect your AI provider first in Settings - Gemini Live API & Model.")
