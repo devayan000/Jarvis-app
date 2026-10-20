@@ -154,12 +154,9 @@ class MacroEngine private constructor(private val context: Context) {
                     clickNode(node)
                 }
                 "type" -> {
-                    val root = service.getActiveRootNode() ?: return "screen unavailable for typing"
-                    val node = findEditableNode(root) ?: return "no text field found"
-                    node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
-                    val args = Bundle()
-                    args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, step.value)
-                    node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+                    // DEV STYLE - strict typing anywhere: focus, SET_TEXT, paste, tap-and-retry.
+                    val status = service.typeTextRobust(step.value, false)
+                    if (status != "OK") return status
                 }
                 "enter" -> {
                     val root = service.getActiveRootNode() ?: return "no screen for enter"
@@ -168,7 +165,7 @@ class MacroEngine private constructor(private val context: Context) {
                     val ok = if (Build.VERSION.SDK_INT >= 30)
                         focused.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
                     else false
-                    if (!ok) return "could not press enter"
+                    if (!ok && !clickNode(focused)) return "could not press enter"
                 }
                 "back" -> service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
                 "home" -> service.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
