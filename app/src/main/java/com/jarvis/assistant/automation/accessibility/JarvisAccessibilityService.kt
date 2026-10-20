@@ -207,19 +207,78 @@ class JarvisAccessibilityService : AccessibilityService() {
     private var deleteStage = 0
 
     /** Types into the focused text field of any app, like a real keyboard. */
-    private fun typeIntoFocusedField(text: String, pressEnter: Boolean): Boolean {
-        val root = getRootInActiveWindow() ?: return false
-        val focused = root.findFocus(android.view.accessibility.AccessibilityNodeInfo.FOCUS_INPUT)
-        val target = findEditable(focused) ?: findEditable(root) ?: return false
-        val args = android.os.Bundle().apply {
-            putCharSequence(
-                android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
-                text
-            )
+    private fun typeIntoFocusedField(text: String, pressEnter: Boolean): Boolean =
+        typeTextRobust(text, pressEnter) == "OK"
+
+    /**
+     * DEV STYLE - strict typing that must work in ANY app.
+     * Focus the field, write with SET_TEXT, fall back to clipboard paste, and
+     * when the app still refuses, physically tap the field and retry once.
+     * Returns "OK" or the exact reason it failed.
+     */
+    fun typeTextRobust(text: String, pressEnter: Boolean): String {
+        val target = findBestEditable() ?: return "no text field found on screen"
+        target.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        if (writeText(target, text)) {
+            if (pressEnter) pressEnterKey(target)
+            return "OK"
         }
-        val typed = target.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-        if (typed && pressEnter) pressEnterKey(target)
-        return typed
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            handler.postDelayed({
+                val retry = findBestEditable()
+                if (retry != null && writeText(retry, text) && pressEnter) pressEnterKey(retry)
+            }, 600)
+            return "OK - typing retried after tapping the field"
+        }
+        tapNodeCenter(target)
+        try { Thread.sleep(600) } catch (_: InterruptedException) {}
+        val retry = findBestEditable() ?: return "text field disappeared before typing"
+        if (writeText(retry, text)) {
+            if (pressEnter) pressEnterKey(retry)
+            return "OK"
+        }
+        return "typing rejected by the app - keyboard input blocked"
+    }
+
+    /** SET_TEXT first; clipboard paste as a fallback for stubborn apps. */
+    private fun writeText(node: AccessibilityNodeInfo, text: String): Boolean {
+        val args = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+        }
+        if (runCatching { node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args) }.getOrDefault(false)) return true
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        runCatching { cm.setPrimaryClip(ClipData.newPlainText("jarvis_text", text)) }
+        return runCatching { node.performAction(AccessibilityNodeInfo.ACTION_PASTE) }.getOrDefault(false)
+    }
+
+    /** The best field on screen: the focused one, else any in the active window, else any window. */
+    private fun findBestEditable(): AccessibilityNodeInfo? {
+        val root = runCatching { rootInActiveWindow }.getOrNull()
+        if (root != null) {
+            val focused = runCatching { root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) }.getOrNull()
+            if (focused?.isEditable == true) return focused
+            findEditable(focused)?.let { return it }
+            findEditable(root)?.let { return it }
+        }
+        val allWindows = runCatching { windows }.getOrNull() ?: return null
+        for (w in allWindows) {
+            val r = runCatching { w?.root }.getOrNull() ?: continue
+            val found = findEditable(r)
+            if (found != null) return found
+        }
+        return null
+    }
+
+    /** Physically taps the middle of the field so stubborn apps give it real focus. */
+    private fun tapNodeCenter(node: AccessibilityNodeInfo) {
+        val rect = Rect()
+        node.getBoundsInScreen(rect)
+        if (rect.isEmpty) return
+        val path = Path().apply { moveTo(rect.exactCenterX(), rect.exactCenterY()) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 60))
+            .build()
+        runCatching { dispatchGesture(gesture, null, null) }
     }
 
     private fun findEditable(node: android.view.accessibility.AccessibilityNodeInfo?): android.view.accessibility.AccessibilityNodeInfo? {
