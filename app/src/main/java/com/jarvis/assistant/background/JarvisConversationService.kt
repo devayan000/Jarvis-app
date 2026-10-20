@@ -692,7 +692,11 @@ class JarvisConversationService : Service() {
         try {
             tts = TextToSpeech(applicationContext) { status ->
                 if (status == TextToSpeech.SUCCESS) {
-                    tts?.language = Locale.US
+                    // DEV STYLE — Hindi default voice (Boss ne Hindi default rakha hai)
+                    val hiResult = tts?.setLanguage(java.util.Locale("hi", "IN"))
+                    if (hiResult == null || hiResult == TextToSpeech.LANG_MISSING_DATA || hiResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+                        tts?.language = Locale.US
+                    }
                     tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                         override fun onStart(utteranceId: String?) {
                             Log.d("JarvisService", "TTS onStart: $utteranceId")

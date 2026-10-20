@@ -174,3 +174,18 @@ help	HELP
 show commands	HELP
 কী করতে পারো	HELP
 मदद करो	HELP
+battery koto	BATTERY_STATUS
+battery koto ache	BATTERY_STATUS
+charge koto	BATTERY_STATUS
+charge koto ache	BATTERY_STATUS
+phone koto charge	BATTERY_STATUS
+phone er charge koto	BATTERY_STATUS
+battery koto percent	BATTERY_STATUS
+battery percent koto	BATTERY_STATUS
+charge percent koto	BATTERY_STATUS
+battery ki obostha	BATTERY_STATUS
+কত চার্জ	BATTERY_STATUS
+কত চার্জ আছে	BATTERY_STATUS
+ব্যাটারি কত আছে	BATTERY_STATUS
+बैटरी कितनी चार्ज है	BATTERY_STATUS
+चार्ज कितना है	BATTERY_STATUS

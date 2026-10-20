@@ -235,6 +235,15 @@
             android:name=".util.UpdateAlarmReceiver"
             android:exported="false" />
 
+        <receiver
+            android:name=".battery.BatteryChargeAnnouncer"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.ACTION_POWER_CONNECTED" />
+                <action android:name="android.intent.action.ACTION_POWER_DISCONNECTED" />
+            </intent-filter>
+        </receiver>
+
     </application>
 
 </manifest>
