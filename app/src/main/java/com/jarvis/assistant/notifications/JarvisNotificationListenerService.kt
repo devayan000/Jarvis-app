@@ -75,7 +75,7 @@ class JarvisNotificationListenerService : NotificationListenerService() {
             if (packageName == "com.android.systemui") return
             val messagingApps = setOf(
                 "com.whatsapp", "com.whatsapp.w4b", "org.telegram.messenger", "org.telegram.messenger.web",
-                "com.facebook.orca", "com.facebook.slidemessage"... 
+                "com.facebook.orca", "com.google.android.apps.messaging", "com.viber.voip", "com.discord"
             )
             val isMessage = n.category == Notification.CATEGORY_MESSAGE ||
                 packageName in messagingApps ||
