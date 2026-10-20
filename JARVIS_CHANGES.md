@@ -61,3 +61,5 @@ The editor serves these modified sources and includes them in this ZIP. Native A
 - Reuses the existing stack: `JarvisAccessibilityService`, `UiGroundingEngine`, `ScreenSignatureCalculator`,
   `AgentTaskEngine`, `ScreenCaptureManager`, ML Kit text recognition and the existing TTS/voice path.
 - Existing device/app command routing, YouTube/WhatsApp automation, package names and signing keys untouched.
+
+- Version 3.3.2 (154): installs over 3.3.1 (153); the release-APK publish step now recovers from transient GitHub API errors.
