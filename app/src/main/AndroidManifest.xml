@@ -267,6 +267,30 @@
             android:name=".ui.voice.VoiceExperienceActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".ui.devstudio.DevStudioActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.devstudio.GitHubConnectActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.devstudio.VercelConnectActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.devstudio.ProjectStudioActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.devstudio.BrowserAutomationActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.settings.FileOrganizerActivity"
+            android:exported="false" />
+        <activity
+            android:name=".notifications.NotificationBriefingActivity"
+            android:exported="false" />
+        <activity
+            android:name=".util.VisionCaptureActivity"
+            android:exported="false" />
 
     </application>
 
