@@ -135,6 +135,31 @@ class ChatFragment : Fragment() {
             sendMessage()
         }
 
+        // Keyboard input: the IME send key and the enter key both send, and the
+        // button dims while the field is empty so nothing goes out by accident.
+        binding.etMessageInput.setOnEditorActionListener { _, actionId, event ->
+            val pressedEnter = event != null &&
+                event.keyCode == android.view.KeyEvent.KEYCODE_ENTER &&
+                event.action == android.view.KeyEvent.ACTION_DOWN
+            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEND ||
+                actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE ||
+                pressedEnter
+            ) {
+                sendMessage()
+                true
+            } else {
+                false
+            }
+        }
+        binding.etMessageInput.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                binding.btnSendMessage.alpha = if (s.isNullOrBlank()) 0.5f else 1f
+            }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        binding.btnSendMessage.alpha = 0.5f
+
         // New Chat / Clear
         binding.btnChatNew.setOnClickListener {
             AlertDialog.Builder(requireContext())
@@ -159,10 +184,6 @@ class ChatFragment : Fragment() {
 
         // Premium speech pause/resume toggle (DEV HUB removed — no GitHub/Vercel keys in-app)
         binding.chipMode.setOnClickListener {
-            if (!com.jarvis.assistant.security.InstallationManager.isPremium(requireContext())) {
-                Toast.makeText(requireContext(), "Pause / Resume is a Premium feature", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
             if (!com.jarvis.assistant.background.JarvisConversationService.isSessionOn.value) {
                 Toast.makeText(requireContext(), "Start Jarvis first", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
@@ -208,6 +229,14 @@ class ChatFragment : Fragment() {
 
         JarvisConversationService.sendTextMessage(text)
         binding.etMessageInput.text?.clear()
+        hideKeyboard()
+    }
+
+    private fun hideKeyboard() {
+        val imm = requireContext().getSystemService(android.content.Context.INPUT_METHOD_SERVICE)
+            as? android.view.inputmethod.InputMethodManager
+        imm?.hideSoftInputFromWindow(binding.etMessageInput.windowToken, 0)
+        binding.etMessageInput.clearFocus()
     }
 
     private fun observeChatTurns() {

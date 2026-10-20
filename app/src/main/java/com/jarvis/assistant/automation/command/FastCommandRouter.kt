@@ -59,9 +59,12 @@ object FastCommandRouter {
         if (!notLock && Regex("lock|lauk|তালা|লক").containsMatchIn(t)) return "LOCK_SCREEN"
         if (Regex("screenshot|screen shot|screen capture|skrinsot|skrin shot|স্ক্রিনশট|স্ক্রিন ক্যাপচার").containsMatchIn(t)) return "SCREENSHOT"
         // Social video: play YouTube / open Instagram (watch & listen)
+        if (Regex("\\b(likho|lekho|likhe dao|type koro|type kor)\\b").containsMatchIn(t)) return "TYPE_TEXT"
+        if (Regex("\\b(search koro|search kor|khuje ber koro|google e search|search dao)\\b").containsMatchIn(t)) return "SEARCH_APP"
         val watch = Regex("video|videos|reel|dekh|play|playing|chal|shon|shun|sune|gao|gaan|song|music|watch|open|khul").containsMatchIn(t)
         if (Regex("\\b(youtube|yt)\\b").containsMatchIn(t) && watch) return "PLAY_YOUTUBE"
         if (Regex("\\binstagram\\b|\\binsta\\b|\\breel\\b").containsMatchIn(t) && watch) return "OPEN_INSTAGRAM"
+        if (Regex("cyber ?lab|security ?lab|cybersecurity lab|সাইবার").containsMatchIn(t)) return "OPEN_CYBER_LAB"
         return null
     }
 
@@ -70,6 +73,24 @@ object FastCommandRouter {
         val action = lookup(app, rawText) ?: return
         CoroutineScope(Dispatchers.Main).launch {
             onReply(executeAction(app, action, rawText))
+        }
+    }
+
+    /** DEV STYLE: types or searches in whatever app is in front, without touching the keyboard. */
+    private fun typeTextReply(rawText: String, pressEnter: Boolean): String {
+        if (!com.jarvis.assistant.automation.accessibility.JarvisAccessibilityService.isAccessibilityReady()) {
+            return "Typing er jonno Accessibility permission lagbe, Sir - Settings > Accessibility > Jarvis on koro."
+        }
+        val noise = Regex("(?i)\\b(type koro|type kor|type|likho|lekho|likhe dao|search koro|search kor|khuje ber koro|khuje|please|plz)\\b")
+        val text = rawText.replace(noise, " ").replace(Regex("\\s+"), " ").trim()
+        if (text.isBlank()) {
+            return if (pressEnter) "Ki search korbo bolle khuje dibo, Sir." else "Ki likhbo bolle likhe dibo, Sir."
+        }
+        val done = com.jarvis.assistant.automation.accessibility.JarvisAccessibilityService.typeText(text, pressEnter)
+        return if (done) {
+            if (pressEnter) "Search kore dilam: " + text else "Likhe dilam: " + text
+        } else {
+            "Ei app e lekhar jayga khuje pelam na - age field ta e tap koro, tarpor bolle likhe/search kore dibo."
         }
     }
 
@@ -90,6 +111,8 @@ object FastCommandRouter {
             "BRIGHTNESS_UP" -> executor.execute(JarvisCommand.Brightness(0, isRelative = true, delta = 15))
             "BRIGHTNESS_DOWN" -> executor.execute(JarvisCommand.Brightness(0, isRelative = true, delta = -15))
             "LOCK_SCREEN" -> executor.execute(JarvisCommand.LockPhone)
+            "TYPE_TEXT" -> typeTextReply(rawText, pressEnter = false)
+            "SEARCH_APP" -> typeTextReply(rawText, pressEnter = true)
             "STOP_MUSIC" -> executor.execute(JarvisCommand.PauseMedia)
             "NEXT_TRACK" -> executor.execute(JarvisCommand.NextMedia)
             "PREVIOUS_TRACK" -> executor.execute(JarvisCommand.PreviousMedia)
@@ -102,7 +125,13 @@ object FastCommandRouter {
             "OPEN_MESSAGES" -> executor.execute(JarvisCommand.OpenApp("com.google.android.apps.messaging"))
             "OPEN_PHONE" -> executor.execute(JarvisCommand.OpenApp("com.google.android.dialer"))
             "OPEN_FILES" -> executor.execute(JarvisCommand.OpenApp("com.google.android.apps.nbu.files"))
-            "OPEN_MUSIC" -> executor.execute(JarvisCommand.OpenApp("com.google.android.apps.youtube.music"))
+            "OPEN_MUSIC" -> {
+                // DEV STYLE: a song request always plays inside JARVIS itself - local file first,
+                // then the in-app viewer. The YouTube / YouTube Music apps are never opened.
+                val outcome = com.jarvis.assistant.media.InAppMediaPlayer.playSong(app, rawText, background = true)
+                if (outcome.success) outcome.message
+                else "Ei gaan ta device e pawa gelo na, Sir - nijer music library te add kore abar bolen."
+            }
             "SCREENSHOT" -> {
                 val shot = Intent(app, com.jarvis.assistant.vision.ScreenToolsActivity::class.java).putExtra("mode", "screenshot")
                 if (launch(app, shot)) "Screenshot nicchi, Sir — Android er ek consent dilam niyo, 'Allow' chapun." else "Screenshot shuru kora gelo na, Sir."
@@ -155,6 +184,7 @@ object FastCommandRouter {
                     ?: Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.instagram.com"))
                 if (launch(app, intent)) "Instagram khule dilam, Sir — video dekhe shono." else "Instagram app paya gelo na, Sir."
             }
+            "OPEN_CYBER_LAB" -> if (launch(app, Intent(app, com.jarvis.assistant.security.cyberlab.CyberLabActivity::class.java))) "Cyber Lab khule dilam, Sir - learning, audit ar authorized assessment ekhane." else "Cyber Lab khola gelo na, Sir."
             "HELP" -> com.jarvis.assistant.security.FeatureKnowledge.capabilitiesText()
             else -> "Ei command ta ekhono map kora nei, Sir."
         }

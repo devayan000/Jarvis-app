@@ -35,6 +35,35 @@ object AgentEngine {
         // If the owner just confirmed a pending high-risk action, resume it.
         val request = if (risk.message.isNotBlank() && risk.message != userInput) risk.message else userInput
 
+        // DEV STYLE: Plugin framework - creator-installed commands answer before anything else.
+        com.jarvis.assistant.plugins.PluginManager.match(context, request)?.let { return it }
+
+        // DEV STYLE: in-app media viewer - YouTube/Instagram links play right inside Jarvis.
+        com.jarvis.assistant.media.web.MediaResolver.launchIfMedia(context, request)?.let { return it }
+
+        // DEV STYLE: open the Plugin Lab or the Terminal screen on request.
+        if (Regex("\\bplugins?\\b.*\\b(store|lab|install|manage)\\b|\\b(store|install|manage)\\b.*\\bplugins?\\b", RegexOption.IGNORE_CASE).containsMatchIn(request)) {
+            runCatching {
+                context.startActivity(android.content.Intent(context, com.jarvis.assistant.plugins.PluginStoreActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            return "Plugin Lab opened, Sir. Install new skills any time - they load instantly."
+        }
+        if (Regex("\\b(terminal|console)\\b", RegexOption.IGNORE_CASE).containsMatchIn(request) &&
+            Regex("\\b(open|kholo|khulun|launch|start|show|dekhao|dekhun)\\b", RegexOption.IGNORE_CASE).containsMatchIn(request)) {
+            runCatching {
+                context.startActivity(android.content.Intent(context, com.jarvis.assistant.terminal.TerminalActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            return "Terminal opened, Sir."
+        }
+
+        // DEV STYLE: APK Agent - import an APK, truthful analysis, step-by-step changes.
+        if (Regex("\\bapk\\b.*(analy|agent|import|modify)|\\b(analy[sz]e|analy[sz]is)\\b.*\\bapk\\b", RegexOption.IGNORE_CASE).containsMatchIn(request)) {
+            runCatching {
+                context.startActivity(android.content.Intent(context, com.jarvis.assistant.apkagent.ApkAgentActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            return "APK Agent opened, Sir. Select an APK - ami truthful analysis debo, tarpor ekta ekta question kore change guide korbo."
+        }
+
         // DEV STYLE: Skill Evolution Lab - fully offline self-improvement report.
         if (Regex("\\bskill\\s*(?:evolution\\s*)?lab\\b", RegexOption.IGNORE_CASE).containsMatchIn(request)) {
             return com.jarvis.assistant.agent.skills.SkillEvolutionLab.labReport()
@@ -112,11 +141,25 @@ object AgentEngine {
             return "$header\n$ ${result.command}\n${result.output.take(3000)}"
         }
 
-        val enhancedPrompt = sb.toString()
+        // DEV STYLE: simple prompt-URL wrappers (r-gengpt style GET APIs) choke on big
+        // system blocks - send them only a compact persona line. OpenAI-compatible POST
+        // endpoints get the full agent prompt.
+        val enhancedPrompt = if (com.jarvis.assistant.network.EndpointConfig.usesGet(endpoint)) {
+            "You are Jarvis, created by Ayan Sir. Answer the user's question directly, in the user's own language.\nUser: " + request
+        } else {
+            sb.toString()
+        }
 
-        val reply = if (FeatureFlags.isEnabled(FeatureFlags.errorRecovery))
+        var reply = if (FeatureFlags.isEnabled(FeatureFlags.errorRecovery))
             ErrorRecovery.execute { HttpChatClient().ask(endpoint, enhancedPrompt, apiKey, model) }
         else HttpChatClient().ask(endpoint, enhancedPrompt, apiKey, model)
+
+        // DEV STYLE: some free prompt-URL wrappers answer with a canned "no info" line when
+        // the prompt confuses them - retry once with the plain user text.
+        if (isCannedFailure(reply)) {
+            val plain = runCatching { ErrorRecovery.execute { HttpChatClient().ask(endpoint, request, apiKey, model) } }.getOrNull()
+            if (!plain.isNullOrBlank() && !isCannedFailure(plain)) reply = plain
+        }
 
         // Auto-save bugs: when the user asks for something and Jarvis replies it cannot
         // do it, record the failure so the creator can review it later.
@@ -179,7 +222,7 @@ object AgentEngine {
 - Google Workspace: connect once from Chat > Google Workspace, then Gmail/Calendar/Drive work.
 - Memory: Home > Saved memories; owner voice enrollment; photo memory.
 - Weather card on Home, live web search, screen share + visual tasks, multi-command sentences.
-- Premium: license activation unlocks unlimited sessions; free plan gives 30 minutes a day.
+- Every feature is free and unlimited for all users - no licence key and no daily limit.
 When a request maps to a feature, explain in 1-2 short Hindi lines how it works and execute it.
 4. Pehle request ko samjho: kya karna hai, kaunsa feature use hoga, phir turant execute karo - confusion me atko mat.
 5. Jis kaam ke liye upar feature already hai, uske liye kabhi "main nahi kar sakta / pari na" mat bolo - seedha feature use karo.
@@ -191,7 +234,7 @@ When a request maps to a feature, explain in 1-2 short Hindi lines how it works 
     private fun parseShellCommand(input: String): String? {
         var s = input.trim()
         val lower = s.lowercase()
-        for (p in listOf("jarvis ", "please ", "run ", "execute ", "chalo ", "cholao ", "sh ", "$ ", "> ")) {
+        for (p in listOf("jarvis ", "please ", "run ", "execute ", "chalo ", "cholao ", "sh ", "terminal ", "$ ", "> ")) {
             if (lower.startsWith(p)) { s = s.drop(p.length).trim(); break }
         }
         val first = s.split(Regex("\\s+")).firstOrNull()?.lowercase() ?: return null
@@ -244,6 +287,18 @@ When a request maps to a feature, explain in 1-2 short Hindi lines how it works 
         "\uD83C\uDD95 \u0928\u092F\u093E \u0905\u092A\u0921\u0947\u091F \u0906 \u0917\u092F\u093E \u0939\u0948! \u092F\u0947 \u0928\u092E \u092B\u093C\u0940\u091A\u0930\u094D\u0938 \u0932\u093F\u0938\u094D\u091F \u0939\u0948:\n" +
         whatsNew.joinToString("\n") { "\u2022 $it" } + "\n\n" +
         "\u0915\u094B\u0908 \u092D\u0940 \u092B\u093C\u0940\u091A\u0930 \u0926\u094B\u0916\u093C \u0926\u094B \u0924\u094B \u092C\u0924\u093E\u092E\u0901, \u092E\u0948\u0902 \u0909\u0938\u0947 \u091A\u0932\u093E\u0928\u093E \u0938\u093F\u0916\u093E \u0926\u0942\u0902\u0917\u093E \u0938\u0930\u0964"
+
+    /** DEV STYLE: canned "could not answer" filler that free prompt-URL wrappers return. */
+    private fun isCannedFailure(reply: String): Boolean {
+        val r = reply.trim().lowercase()
+        if (r.length > 250) return false
+        val markers = listOf(
+            "পাওয়া যায়নি", "সঠিক তথ্য", "couldn't find", "could not find", "no information",
+            "i don't know", "i do not know", "unable to answer", "no answer found", "api error",
+            "rate limit", "quota"
+        )
+        return markers.any { r.contains(it) }
+    }
 
     private fun replyIndicatesInability(userInput: String, reply: String): Boolean {
         if (userInput.isBlank()) return false

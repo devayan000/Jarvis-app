@@ -58,6 +58,10 @@ class AppPreferences(context: Context) {
         private const val KEY_OWNER_VOICE_ENABLED = "key_owner_voice_enabled"
         private const val KEY_OWNER_VOICE_PROFILE = "key_owner_voice_profile"
         private const val KEY_OWNER_VOICE_SAMPLES = "key_owner_voice_samples"
+    private const val KEY_ORB_STYLE = "key_orb_style"
+    const val ORB_SPEAKING = "jarvis1"
+    const val ORB_VOICE = "voice-orb"
+    const val ORB_FACE = "face-flow"
         private const val KEY_OWNER_VOICE_THRESHOLD = "key_owner_voice_threshold"
         private const val KEY_OWNER_VOICE_SAMPLE_COUNT = "key_owner_voice_sample_count"
         private const val KEY_LANGUAGE = "key_language"
@@ -70,6 +74,9 @@ class AppPreferences(context: Context) {
         private const val KEY_TASK_OVERLAY_X = "key_task_overlay_x"
         private const val KEY_TASK_OVERLAY_Y = "key_task_overlay_y"
     private const val KEY_EDGE_LIGHTING_ENABLED = "key_edge_lighting_enabled"
+    private const val KEY_VOICE_OVERLAY_ENABLED = "key_voice_overlay_enabled"
+    private const val KEY_VOICE_OVERLAY_KEYBOARD = "key_voice_overlay_keyboard_enabled"
+    private const val KEY_VOICE_OVERLAY_AUTO_LISTEN = "key_voice_overlay_auto_listen"
         private const val KEY_APP_THEME = "key_app_theme"
         private const val KEY_CUSTOM_THEME_COLOR = "key_custom_theme_color"
         private const val KEY_ORB_ANIMATION = "key_orb_animation"
@@ -327,6 +334,16 @@ class AppPreferences(context: Context) {
         }
     }
 
+    var orbStyle: String
+        get() {
+            val stored = prefs.getString(KEY_ORB_STYLE, ORB_SPEAKING) ?: ORB_SPEAKING
+            return if (stored == ORB_VOICE || stored == ORB_FACE) stored else ORB_SPEAKING
+        }
+        set(value) {
+            val safe = if (value == ORB_VOICE || value == ORB_FACE) value else ORB_SPEAKING
+            prefs.edit().putString(KEY_ORB_STYLE, safe).apply()
+        }
+
     var appTheme: String
         get() {
             val stored = prefs.getString(KEY_APP_THEME, "sunset") ?: "sunset"
@@ -346,8 +363,12 @@ class AppPreferences(context: Context) {
         set(value) = prefs.edit().putString(KEY_CUSTOM_THEME_COLOR, value.trim()).apply()
 
     var orbAnimation: String
-        get() = com.jarvis.assistant.ui.home.HomeAppearance.normalize(prefs.getString(KEY_ORB_ANIMATION, "anime_girl"))
-        set(value) = prefs.edit().putString(KEY_ORB_ANIMATION, com.jarvis.assistant.ui.home.HomeAppearance.normalize(value)).apply()
+        get() {
+            val valid = listOf("holographic_plasma", "cosmic_pulsar", "quantum_core", "cyber_ring", "siri_glow")
+            val stored = prefs.getString(KEY_ORB_ANIMATION, "holographic_plasma") ?: "holographic_plasma"
+            return if (stored in valid) stored else "holographic_plasma"
+        }
+        set(value) = prefs.edit().putString(KEY_ORB_ANIMATION, value).apply()
 
     var orbSpeed: Float
         get() = prefs.getFloat(KEY_ORB_SPEED, 1.0f)
@@ -454,6 +475,21 @@ class AppPreferences(context: Context) {
     var isEdgeLightingEnabled: Boolean
         get() = prefs.getBoolean(KEY_EDGE_LIGHTING_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_EDGE_LIGHTING_ENABLED, value).apply()
+
+    /** DEV STYLE: full-screen glass voice overlay on "Hey Jarvis" wake. */
+    var isVoiceOverlayEnabled: Boolean
+        get() = prefs.getBoolean(KEY_VOICE_OVERLAY_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_VOICE_OVERLAY_ENABLED, value).apply()
+
+    /** Keyboard input panel inside the voice overlay. */
+    var isVoiceOverlayKeyboardEnabled: Boolean
+        get() = prefs.getBoolean(KEY_VOICE_OVERLAY_KEYBOARD, true)
+        set(value) = prefs.edit().putBoolean(KEY_VOICE_OVERLAY_KEYBOARD, value).apply()
+
+    /** Start the microphone as soon as the overlay opens. */
+    var isVoiceOverlayAutoListen: Boolean
+        get() = prefs.getBoolean(KEY_VOICE_OVERLAY_AUTO_LISTEN, true)
+        set(value) = prefs.edit().putBoolean(KEY_VOICE_OVERLAY_AUTO_LISTEN, value).apply()
 
     fun getSongPlayCounts(): MutableMap<String, Int> {
         val json = prefs.getString(KEY_SONG_COUNTS, null) ?: return mutableMapOf()

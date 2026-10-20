@@ -315,6 +315,38 @@ class GeminiLiveWebSocket(
                             })
                         })
 
+                        // 4b. play_device_music - the FIRST choice for every music request
+                        put(JSONObject().apply {
+                            put("name", "play_device_music")
+                            put("description", "Plays a song INSIDE JARVIS's own built-in music player - a song stored on the device, or an in-app player. ALWAYS call this FIRST whenever the user asks to play, put on, or change a song, music, or track. This never opens the YouTube app or any other music app, and you must never tell the user you cannot play music by yourself.")
+                            put("parameters", JSONObject().apply {
+                                put("type", "OBJECT")
+                                put("properties", JSONObject().apply {
+                                    put("query", JSONObject().apply {
+                                        put("type", "STRING")
+                                        put("description", "Song title, singer, or what the user asked for, e.g. \"Tum Hi Ho Arijit Singh\", \"my favourite song\".")
+                                    })
+                                })
+                                put("required", JSONArray().put("query"))
+                            })
+                        })
+
+                        // 4c. run_terminal_command - JARVIS's own terminal, never Termux
+                        put(JSONObject().apply {
+                            put("name", "run_terminal_command")
+                            put("description", "Runs a real shell command in JARVIS's OWN built-in Linux terminal (python3, node, pip and package installs work) and returns the actual output. Use this for every script, python, coding, file or package task, including writing a script file first (cat > file << 'EOF' ... EOF) and then running it. NEVER open or type into Termux or any other terminal app, and never say that you cannot run terminal commands yourself.")
+                            put("parameters", JSONObject().apply {
+                                put("type", "OBJECT")
+                                put("properties", JSONObject().apply {
+                                    put("command", JSONObject().apply {
+                                        put("type", "STRING")
+                                        put("description", "The exact shell command to run, e.g. \"python3 bot.py\" or \"pip install requests\".")
+                                    })
+                                })
+                                put("required", JSONArray().put("command"))
+                            })
+                        })
+
                         // 5. search_youtube
                         put(JSONObject().apply {
                             put("name", "search_youtube")
@@ -650,6 +682,48 @@ class GeminiLiveWebSocket(
                                 put("properties", JSONObject())
                             })
                         })
+                        // 22. run_native_command - every instant phone command JARVIS already ships
+                        put(JSONObject().apply {
+                            put("name", "run_native_command")
+                            put("description", "Runs ANY instant phone command from JARVIS own native command pack: torch on/off, volume up/down/mute, brightness up/down, lock phone, screenshot, next/previous/pause music, opening any installed app or settings page, going home, reading the time or date. ALWAYS call this before telling the user a phone action is not possible.")
+                            put("parameters", JSONObject().apply {
+                                put("type", "OBJECT")
+                                put("properties", JSONObject().apply {
+                                    put("command", JSONObject().apply {
+                                        put("type", "STRING")
+                                        put("description", "The user command in their own words, for example torch on koro, screenshot nao, phone lock koro, volume barabo, settings kholo.")
+                                    })
+                                })
+                                put("required", JSONArray().put("command"))
+                            })
+                        })
+
+                        // 23. open_jarvis_feature - every in-app feature screen
+                        put(JSONObject().apply {
+                            put("name", "open_jarvis_feature")
+                            put("description", "Opens one of JARVIS own feature screens. Keys: cyberlab, scanner, qr, medialibrary, musicplayer, memories, memory, photomemory, workspace, timemachine, decisiondna, debate, autopsy, pluginlab, apkagent, battery, backgroundremover, fileorganizer, screentools, browseragent, projectplanner, promptlab, personality, voice, orbvisual, privacyshield, handsfree, updates, notificationbriefing, creatorrepo, settings. Call it whenever the user wants to open, start or check one of these features instead of saying it is not possible.")
+                            put("parameters", JSONObject().apply {
+                                put("type", "OBJECT")
+                                put("properties", JSONObject().apply {
+                                    put("feature", JSONObject().apply {
+                                        put("type", "STRING")
+                                        put("description", "Feature key or the user own words, for example cyber lab, qr scanner, my memories, gmail, apk agent, background remover.")
+                                    })
+                                })
+                                put("required", JSONArray().put("feature"))
+                            })
+                        })
+
+                        // 24. my_features - the truthful capability list
+                        put(JSONObject().apply {
+                            put("name", "my_features")
+                            put("description", "Returns the real, complete feature list of JARVIS plus every screen it can open. Call this whenever the user asks what you can do, what your features are, or whether you can do something, then answer strictly from this list.")
+                            put("parameters", JSONObject().apply {
+                                put("type", "OBJECT")
+                                put("properties", JSONObject())
+                            })
+                        })
+
 
 
                     })

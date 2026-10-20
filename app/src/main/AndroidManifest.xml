@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.INTERNET" />
@@ -16,6 +18,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.CAMERA" />
@@ -36,6 +39,8 @@
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
 
     <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
 
@@ -43,6 +48,8 @@
         <intent><action android:name="android.speech.RecognitionService" /></intent>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
     </queries>
+
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
     <application
         android:name=".JarvisApp"
@@ -53,6 +60,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.JarvisAssistant"
         android:hardwareAccelerated="true"
+        android:largeHeap="true"
         android:networkSecurityConfig="@xml/network_security_config">
 
         <activity
@@ -123,15 +131,12 @@
             android:exported="false"
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize" />
-            <activity
-            android:name=".ui.settings.PremiumActivity"
-            android:exported="false"
-            android:screenOrientation="portrait"
-            android:windowSoftInputMode="adjustResize" />
 
         <activity android:name=".security.UnlockActivity" android:exported="false" android:showWhenLocked="true" android:turnScreenOn="true" />
         <activity android:name=".vision.ScreenToolsActivity" android:exported="false" />
         <service android:name=".vision.ScreenToolsService" android:exported="false" android:foregroundServiceType="mediaProjection" />
+        <service android:name=".media.MusicPlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+        <activity android:name=".media.MusicPlayerActivity" android:exported="false" android:label="Music" />
 
         <activity android:name=".share.ShareReceiverActivity" android:exported="true" android:label="Share to Jarvis" android:theme="@style/Theme.JarvisAssistant.Light">
             <intent-filter>
@@ -140,7 +145,13 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".ui.settings.VoiceUnlockActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize" />
         <activity android:name=".ui.home.UpdatesActivity" android:exported="false" />
+        <activity android:name=".ui.settings.OrbVisualActivity" android:exported="false" />
     <activity android:name=".scanner.ScannerActivity" android:exported="false" />
         <activity android:name=".battery.BatteryActivity" android:exported="false" />
         <activity android:name=".media.MediaLibraryActivity" android:exported="false" />
@@ -174,7 +185,7 @@
         <activity android:name=".developer.GitHubResearchActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".developer.CreatorRepoActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".terminal.TerminalActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".developer.DevHubActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".security.cyberlab.CyberLabActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".google.GoogleWorkspaceActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" />
 
         <service
@@ -222,6 +233,9 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
 
+        <activity android:name=".plugins.PluginStoreActivity" android:exported="false" android:screenOrientation="portrait" />
+        <activity android:name=".media.web.MediaViewerActivity" android:exported="false" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -236,14 +250,21 @@
             android:name=".util.UpdateAlarmReceiver"
             android:exported="false" />
 
-        <receiver
-            android:name=".battery.BatteryChargeAnnouncer"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.ACTION_POWER_CONNECTED" />
-                <action android:name="android.intent.action.ACTION_POWER_DISCONNECTED" />
-            </intent-filter>
-        </receiver>
+        <activity
+            android:name=".apkagent.ApkAgentActivity"
+            android:exported="false" />
+
+
+        <activity
+            android:name=".bgremove.BackgroundRemovalActivity"
+            android:exported="false"
+            android:label="AI Background Remover"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".ui.voice.VoiceExperienceActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
 
     </application>
 

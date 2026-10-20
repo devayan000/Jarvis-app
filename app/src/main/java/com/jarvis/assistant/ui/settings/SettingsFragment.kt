@@ -55,6 +55,9 @@ class SettingsFragment : Fragment() {
     private val binding get() = _binding!!
     private val preferences by lazy { JarvisApp.instance.preferences }
 
+    private val voiceRowTag = "jarvisVoiceExperienceRow"
+    private var voiceExperienceSubtitle: android.widget.TextView? = null
+
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -69,6 +72,7 @@ class SettingsFragment : Fragment() {
         com.jarvis.assistant.util.ThemeManager.applyDynamicBackground(binding.root)
 
         loadUserData()
+        installVoiceExperienceRow()
         setupClickListeners()
     }
 
@@ -77,6 +81,7 @@ class SettingsFragment : Fragment() {
         if (_binding != null) {
             com.jarvis.assistant.util.ThemeManager.applyDynamicBackground(binding.root)
             loadUserData()
+            refreshVoiceExperienceRow()
         }
     }
 
@@ -85,6 +90,7 @@ class SettingsFragment : Fragment() {
         if (!hidden && _binding != null) {
             binding.root.visibility = View.VISIBLE
             com.jarvis.assistant.util.ThemeManager.applyDynamicBackground(binding.root)
+            refreshVoiceExperienceRow()
             loadUserData()
         } else if (hidden && _binding != null) {
             binding.root.visibility = View.GONE
@@ -94,9 +100,8 @@ class SettingsFragment : Fragment() {
     private fun loadUserData() {
         val userName = preferences.userName.ifBlank { "Dev Ayan" }
         binding.tvProfileName.text = userName
-        binding.tvProfileSubtitle.text = "JARVIS OPERATOR • v${com.jarvis.assistant.BuildConfig.VERSION_NAME}"
-        binding.ivPremiumBadge.visibility =
-            if (com.jarvis.assistant.backend.LicenseManager.isPremium(requireContext())) View.VISIBLE else View.GONE
+        binding.tvProfileSubtitle.text = "JARVIS OPERATOR • PRIMARY USER"
+        binding.ivPremiumBadge.visibility = View.GONE
 
         // Owner Voice Profile Status
         val hasVoiceProfile = preferences.hasOwnerVoiceProfile()
@@ -150,6 +155,12 @@ class SettingsFragment : Fragment() {
             "custom" -> "Custom (${preferences.customThemeColor})"
             else -> "Light Theme"
         }
+
+        binding.tvOrbStyleSubtitle.text = "Now: " + when (preferences.orbStyle) {
+            "voice-orb" -> "Voice Orb"
+            "face-flow" -> "Face Flow 3D"
+            else -> "Speaking Orb"
+        }
     }
 
     private fun setupClickListeners() {
@@ -187,22 +198,24 @@ class SettingsFragment : Fragment() {
             startActivity(Intent(requireContext(), ApiConnectionActivity::class.java))
         }
 
+        binding.rowDevStudio.setOnClickListener {
+            startActivity(Intent(requireContext(), com.jarvis.assistant.ui.devstudio.DevStudioActivity::class.java))
+        }
+
         binding.rowMemory.setOnClickListener {
             startActivity(Intent(requireContext(), MemoryActivity::class.java))
+        }
+
+        binding.rowCyberLab.setOnClickListener {
+            startActivity(Intent(requireContext(), com.jarvis.assistant.security.cyberlab.CyberLabActivity::class.java))
         }
 
         binding.rowPermissions.setOnClickListener {
             startActivity(Intent(requireContext(), PermissionActivity::class.java))
         }
 
-        binding.rowHomeAppearance.setOnClickListener {
-            HomeAppearanceDialog.show(requireContext())
-        }
-        binding.rowTerminal.setOnClickListener {
-            startActivity(Intent(requireContext(), com.jarvis.assistant.terminal.TerminalActivity::class.java))
-        }
-        binding.rowDevHub.setOnClickListener {
-            startActivity(Intent(requireContext(), com.jarvis.assistant.developer.DevHubActivity::class.java))
+        binding.rowVoiceUnlock.setOnClickListener {
+            startActivity(Intent(requireContext(), VoiceUnlockActivity::class.java))
         }
 
         binding.rowOverlayAvatars.setOnClickListener {
@@ -218,6 +231,11 @@ class SettingsFragment : Fragment() {
             ThemeSelectionBottomSheet.newInstance().show(childFragmentManager, ThemeSelectionBottomSheet.TAG)
         }
 
+        // Orb picker with the live preview of every orb style
+        binding.rowOrbStyle.setOnClickListener {
+            startActivity(Intent(requireContext(), OrbVisualActivity::class.java))
+        }
+
         binding.rowPrivacyPolicy.setOnClickListener {
             startActivity(Intent(requireContext(), PrivacyShieldActivity::class.java))
         }
@@ -227,7 +245,7 @@ class SettingsFragment : Fragment() {
 
 // Premium Activation — DEV STYLE licence
         binding.rowPremium.setOnClickListener {
-            startActivity(Intent(requireContext(), PremiumActivity::class.java))
+            android.widget.Toast.makeText(requireContext(), "Sob feature free ar unlimited - kono license lagbe na, Sir.", android.widget.Toast.LENGTH_SHORT).show()
         }
 
 // Creator Profile — About DEV STYLE
@@ -267,7 +285,7 @@ class SettingsFragment : Fragment() {
             "Share to Jarvis", "Notification Briefing", "Camera Scanner", "Battery Intelligence",
             "Media Library", "Screen Context", "Project Planner", "Prompt Lab", "Personality",
             "Photo Memory", "Browser Agent", "Decision DNA", "Debate Chamber", "Time Machine",
-            "Failure Autopsy", "Google Workspace", "Overlay Avatar", "Terminal", "Dev Hub", "Home Avatar & Orbs"
+            "Failure Autopsy", "Google Workspace", "Overlay Avatar"
         )
         val scroll = android.widget.ScrollView(ctx)
         val list = android.widget.LinearLayout(ctx).apply {
@@ -328,9 +346,6 @@ class SettingsFragment : Fragment() {
             22 -> startActivity(Intent(requireContext(), FailureAutopsyActivity::class.java))
             23 -> startActivity(Intent(requireContext(), com.jarvis.assistant.google.GoogleWorkspaceActivity::class.java))
             24 -> startActivity(Intent(requireContext(), OverlayAvatarActivity::class.java))
-            25 -> startActivity(Intent(requireContext(), com.jarvis.assistant.terminal.TerminalActivity::class.java))
-            26 -> startActivity(Intent(requireContext(), com.jarvis.assistant.developer.DevHubActivity::class.java))
-            27 -> HomeAppearanceDialog.show(requireContext())
         }
     }
 
@@ -557,6 +572,7 @@ class SettingsFragment : Fragment() {
             .setPositiveButton("Save") { _, _ ->
                 val newName = input.text.toString().trim()
                 if (newName.isNotBlank()) {
+                refreshVoiceExperienceRow()
                     preferences.userName = newName
                     loadUserData()
                 }
@@ -571,6 +587,88 @@ class SettingsFragment : Fragment() {
             startActivity(intent)
         } catch (_: Exception) {
             Toast.makeText(requireContext(), "Unable to open link", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+
+    private fun installVoiceExperienceRow() {
+        val anchor = binding.rowOverlayAvatars
+        val parent = anchor.parent as? ViewGroup ?: return
+        if (parent.findViewWithTag<android.view.View>(voiceRowTag) != null) return
+        val activity = requireContext()
+        val density = resources.displayMetrics.density
+        val pad = { value: Int -> (value * density).toInt() }
+        val accent = themedColor(com.jarvis.assistant.R.attr.themeAccent, 0xFF22E3FF.toInt())
+        val primary = themedColor(com.jarvis.assistant.R.attr.themeTextPrimary, Color.WHITE)
+        val secondary = themedColor(com.jarvis.assistant.R.attr.themeTextSecondary, Color.LTGRAY)
+        val muted = themedColor(com.jarvis.assistant.R.attr.themeTextMuted, Color.GRAY)
+
+        val row = android.widget.LinearLayout(activity).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(pad(12), pad(14), pad(12), pad(14))
+            setBackgroundResource(com.jarvis.assistant.R.drawable.bg_jarvis_row_item)
+            isClickable = true
+            isFocusable = true
+            tag = voiceRowTag
+        }
+        val iconWrap = android.widget.FrameLayout(activity).apply {
+            layoutParams = android.widget.LinearLayout.LayoutParams(pad(40), pad(40))
+            setBackgroundResource(com.jarvis.assistant.R.drawable.bg_jarvis_icon_square)
+        }
+        iconWrap.addView(android.widget.ImageView(activity).apply {
+            setImageResource(com.jarvis.assistant.R.drawable.ic_settings_wave)
+            imageTintList = android.content.res.ColorStateList.valueOf(accent)
+            layoutParams = android.widget.FrameLayout.LayoutParams(pad(22), pad(22), android.view.Gravity.CENTER)
+        })
+        val column = android.widget.LinearLayout(activity).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            layoutParams = android.widget.LinearLayout.LayoutParams(0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            setPadding(pad(12), 0, pad(8), 0)
+        }
+        column.addView(android.widget.TextView(activity).apply {
+            text = "Voice Experience"
+            setTextColor(primary)
+            textSize = 15f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        })
+        val subtitle = android.widget.TextView(activity).apply {
+            textSize = 11f
+            setTextColor(secondary)
+        }
+        column.addView(subtitle)
+        row.addView(iconWrap)
+        row.addView(column)
+        row.addView(android.widget.ImageView(activity).apply {
+            setImageResource(com.jarvis.assistant.R.drawable.ic_arrow_right)
+            imageTintList = android.content.res.ColorStateList.valueOf(muted)
+            layoutParams = android.widget.LinearLayout.LayoutParams(pad(18), pad(18))
+        })
+        row.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        row.setOnClickListener {
+            startActivity(Intent(requireContext(), com.jarvis.assistant.ui.voice.VoiceExperienceActivity::class.java))
+        }
+        voiceExperienceSubtitle = subtitle
+        parent.addView(row, parent.indexOfChild(anchor) + 1)
+        refreshVoiceExperienceRow()
+    }
+
+    private fun refreshVoiceExperienceRow() {
+        val subtitle = voiceExperienceSubtitle ?: return
+        subtitle.text = "Overlay " + flag(preferences.isVoiceOverlayEnabled) +
+            " \u2022 Edge " + flag(preferences.isEdgeLightingEnabled) +
+            " \u2022 Keyboard " + flag(preferences.isVoiceOverlayKeyboardEnabled) +
+            " \u2022 Auto-listen " + flag(preferences.isVoiceOverlayAutoListen)
+    }
+
+    private fun flag(enabled: Boolean): String = if (enabled) "ON" else "OFF"
+
+    private fun themedColor(attr: Int, fallback: Int): Int {
+        val value = android.util.TypedValue()
+        return if (requireContext().theme.resolveAttribute(attr, value, true)) {
+            if (value.resourceId != 0) ContextCompat.getColor(requireContext(), value.resourceId) else value.data
+        } else {
+            fallback
         }
     }
 

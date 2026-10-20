@@ -37,8 +37,8 @@ class HomeFragment : Fragment() {
     private val viewModel: MainViewModel get() = (requireActivity() as MainActivity).viewModel
     private val preferences by lazy { JarvisApp.instance.preferences }
 
-    private var loadedAppearance: String? = null
     private var isPageLoaded = false
+    private var loadedOrbStyle: String? = null
     private var pendingOrbState: String? = null
     private var pendingThemeKey: String? = null
     private var pendingCustomHex: String? = null
@@ -64,11 +64,11 @@ class HomeFragment : Fragment() {
         val b = _binding ?: return
         val remaining = com.jarvis.assistant.backend.FreeUsageManager.remainingMs(requireContext())
         if (remaining == Long.MAX_VALUE) {
-            b.tvFreeUsage.text = "PREMIUM • Unlimited sessions"
+            b.tvFreeUsage.text = "FREE • Unlimited for everyone"
             b.tvFreeUsage.setTextColor(android.graphics.Color.parseColor("#F5B301"))
         } else {
             val mins = (remaining / 60000L).coerceAtLeast(0)
-            b.tvFreeUsage.text = "Free plan • $mins of 30 min left today"
+            b.tvFreeUsage.text = "FREE • Unlimited for everyone"
             b.tvFreeUsage.setTextColor(android.graphics.Color.parseColor("#6B7280"))
         }
     }
@@ -203,18 +203,17 @@ class HomeFragment : Fragment() {
                 gestureDetector.onTouchEvent(event)
                 v.onTouchEvent(event)
             }
-
-            refreshHomeAppearance()
+            loadedOrbStyle = preferences.orbStyle
+            loadUrl(orbUrl(loadedOrbStyle ?: "jarvis1"))
         }
     }
 
-    fun refreshHomeAppearance() {
-        val b = _binding ?: return
-        val appearance = preferences.orbAnimation
-        if (loadedAppearance == appearance) return
-        loadedAppearance = appearance
-        isPageLoaded = false
-        b.orbWebView.loadUrl(HomeAppearance.assetUrl(appearance))
+    private fun syncOrbStyle() {
+        val style = preferences.orbStyle
+        if (loadedOrbStyle != null && loadedOrbStyle != style) {
+            binding.orbWebView.evaluateJavascript("window.JarvisVisual && window.JarvisVisual.set('" + style + "')", null)
+        }
+        loadedOrbStyle = style
     }
 
     fun setOrbState(state: String) {
@@ -230,17 +229,28 @@ class HomeFragment : Fragment() {
         pendingCustomHex = customHex
         if (!isPageLoaded) return
         activity?.runOnUiThread {
-            if (themeKey == "custom" && !customHex.isNullOrBlank()) {
+            val key = if (themeKey == "custom") "custom" else themeKey
+            binding.orbWebView.evaluateJavascript("window.JarvisOrb && window.JarvisOrb.setTheme('$key');", null)
+            if (key == "custom" && !customHex.isNullOrBlank()) {
                 binding.orbWebView.evaluateJavascript("window.JarvisOrb && window.JarvisOrb.setBackground('$customHex');", null)
-            } else {
-                val mapped = when (themeKey) {
-                    "dark" -> "dark"
-                    "red" -> "red"
-                    "sunset" -> "sunset"
-                    else -> "light"
-                }
-                binding.orbWebView.evaluateJavascript("window.JarvisOrb && window.JarvisOrb.setTheme('$mapped');", null)
             }
+        }
+    }
+    private fun orbUrl(style: String): String {
+        val theme = preferences.appTheme
+        val accent = if (theme == "custom") preferences.customThemeColor else ""
+        val url = StringBuilder("file:///android_asset/orbs/orb-host.html?embedded=1&theme=").append(theme)
+        if (accent.isNotBlank()) url.append("&accent=").append(android.net.Uri.encode(accent))
+        return url.append("&orb=").append(style).toString()
+    }
+
+    /** Shows Jarvis's own answer on the orb. Nothing else is ever drawn there. */
+    fun sayToOrb(text: String) {
+        val clean = text.trim()
+        if (clean.isEmpty() || !isPageLoaded) return
+        val escaped = clean.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ").replace("\r", "")
+        activity?.runOnUiThread {
+            binding.orbWebView.evaluateJavascript("window.JarvisOrb && window.JarvisOrb.say('$escaped');", null)
         }
     }
 
@@ -258,11 +268,12 @@ class HomeFragment : Fragment() {
         super.onResume()
         com.jarvis.assistant.util.ThemeManager.applyDynamicBackground(binding.root)
         binding.orbWebView.onResume()
+        binding.orbWebView.resumeTimers()
         renderTaskFallback(com.jarvis.assistant.automation.agent.AgentTaskEngine.taskState.value)
 
-        // Reload a newly selected home avatar or orb before syncing its state.
-        refreshHomeAppearance()
+        // Sync theme with settings
         setOrbTheme(preferences.appTheme, preferences.customThemeColor)
+        syncOrbStyle()
         updateHomeHeaderAndVoiceStatus()
 
         if (PermissionHelper.hasLocationPermission(requireContext())) {
@@ -273,6 +284,7 @@ class HomeFragment : Fragment() {
     override fun onPause() {
         super.onPause()
         binding.orbWebView.onPause()
+        binding.orbWebView.pauseTimers()
     }
 
     override fun onHiddenChanged(hidden: Boolean) {
@@ -280,13 +292,15 @@ class HomeFragment : Fragment() {
         if (!hidden && _binding != null) {
             binding.root.visibility = View.VISIBLE
             binding.orbWebView.visibility = View.VISIBLE
-            refreshHomeAppearance()
             binding.orbWebView.onResume()
+            binding.orbWebView.resumeTimers()
             com.jarvis.assistant.util.ThemeManager.applyDynamicBackground(binding.root)
             setOrbTheme(preferences.appTheme, preferences.customThemeColor)
+        syncOrbStyle()
             updateHomeHeaderAndVoiceStatus()
         } else if (hidden && _binding != null) {
             binding.orbWebView.onPause()
+            binding.orbWebView.pauseTimers()
             binding.orbWebView.visibility = View.GONE
             binding.root.visibility = View.GONE
         }
@@ -378,7 +392,16 @@ class HomeFragment : Fragment() {
                         )
                     }
                 }
-
+                launch {
+                    val chatRepository = (requireContext().applicationContext as com.jarvis.assistant.JarvisApp).chatRepository
+                    var spokenTurnId: String? = chatRepository.turns.value.lastOrNull()?.id
+                    chatRepository.turns.collect { turns ->
+                        val latest = turns.lastOrNull() ?: return@collect
+                        if (latest.id == spokenTurnId) return@collect
+                        spokenTurnId = latest.id
+                        sayToOrb(latest.jarvisResponse)
+                    }
+                }
                 launch {
                     combine(
                         viewModel.isSessionOn,
@@ -508,7 +531,7 @@ class HomeFragment : Fragment() {
                                     binding.ivLiveErrorIcon.imageTintList = ColorStateList.valueOf(Color.parseColor("#F59E0B"))
                                     binding.tvLiveErrorTitle.setTextColor(Color.parseColor("#F59E0B"))
                                     binding.btnFixLiveError.setOnClickListener {
-                                        startActivity(Intent(requireContext(), com.jarvis.assistant.ui.settings.PremiumActivity::class.java))
+                                        startActivity(Intent(requireContext(), com.jarvis.assistant.ui.settings.SettingsActivity::class.java))
                                     }
                                 }
                                 else -> {

@@ -62,6 +62,7 @@ class MediaLibraryActivity : AppCompatActivity() {
         btn("Filter: Videos") { currentType = "video"; typeFilterText.text = "Filter: Videos" }
         btn("Filter: Audio") { currentType = "audio"; typeFilterText.text = "Filter: Audio" }
         btn("Filter: Documents (SAF)") { openDocumentSaf() }
+        btn("Music Player") { startActivity(Intent(this, MusicPlayerActivity::class.java)) }
         btn("Photo Picker") { openPhotoPicker() }
         btn("Find Duplicates") { findDuplicates() }
         btn("Close") { finish() }

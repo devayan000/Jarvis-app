@@ -602,7 +602,7 @@ class JarvisConversationService : Service() {
         serviceScope.launch(Dispatchers.IO) {
             withContext(Dispatchers.Main) {
                 liveWebSocket?.sendClientContent(
-                    "Hey Jarvis. [DEV STYLE SYSTEM NOTE: The boss just opened the mic. Say exactly ONE short line in the boss's own language: 'Ki korbo boss bolo ami koredicchi?' — then listen. Do NOT mention news and do NOT repeat this line again.]"
+                    "Hey Jarvis. [DEV STYLE SYSTEM NOTE: the boss just opened the mic. Greet him in his own language with ONE short, natural line that fits this exact moment. NEVER repeat the same sentence twice in a session, and never say 'Ki korbo boss bolo ami koredicchi' again. If he already said something, answer that directly instead of asking what to do.]"
                 )
             }
         }
@@ -692,11 +692,7 @@ class JarvisConversationService : Service() {
         try {
             tts = TextToSpeech(applicationContext) { status ->
                 if (status == TextToSpeech.SUCCESS) {
-                    // DEV STYLE — Hindi default voice (Boss ne Hindi default rakha hai)
-                    val hiResult = tts?.setLanguage(java.util.Locale("hi", "IN"))
-                    if (hiResult == null || hiResult == TextToSpeech.LANG_MISSING_DATA || hiResult == TextToSpeech.LANG_NOT_SUPPORTED) {
-                        tts?.language = Locale.US
-                    }
+                    tts?.language = Locale.US
                     tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                         override fun onStart(utteranceId: String?) {
                             Log.d("JarvisService", "TTS onStart: $utteranceId")
@@ -831,25 +827,28 @@ class JarvisConversationService : Service() {
         return withContext(Dispatchers.IO) {
             val memoryContext = app.memoryManager.getSystemPromptContext()
             val favSong = app.memoryManager.resolveSongQuery("my favorite song")
-            com.jarvis.assistant.util.CodingAgentPrompt.enhance(
-                com.jarvis.assistant.util.PromptGenerator.generateSystemPrompt(
-                    personality = preferences.personality,
-                    userName = preferences.userName,
-                    memoryContext = memoryContext,
-                    favoriteSong = favSong,
-                    userBirthday = preferences.userBirthday,
-                    userLocation = preferences.userLocation,
-                    isTorchOn = app.phoneControlManager.isTorchOn,
-                    language = preferences.language,
-                    isSilentExecutionMode = preferences.isSilentExecutionMode
-                )
-            ) + com.jarvis.assistant.agent.skills.MultiAgentSkills.buildRosterSection()
+            com.jarvis.assistant.util.PromptGenerator.generateSystemPrompt(
+                personality = preferences.personality,
+                userName = preferences.userName,
+                memoryContext = memoryContext,
+                favoriteSong = favSong,
+                userBirthday = preferences.userBirthday,
+                userLocation = preferences.userLocation,
+                isTorchOn = app.phoneControlManager.isTorchOn,
+                language = preferences.language,
+                isSilentExecutionMode = preferences.isSilentExecutionMode
+            ) + FEATURE_LIST_BRIEF + com.jarvis.assistant.security.FeatureKnowledge.capabilitiesText()
         }
     }
 
     private fun beginActiveConversation(wakeTriggered: Boolean = false) {
         // DEV STYLE: "Hey Jarvis" wake triggers the pastel rainbow edge-lighting glow.
-        if (wakeTriggered) com.jarvis.assistant.ui.lighting.EdgeLightingService.show(this)
+        if (wakeTriggered) {
+            com.jarvis.assistant.ui.lighting.EdgeLightingService.show(this)
+            if (preferences.isVoiceOverlayEnabled) {
+                com.jarvis.assistant.ui.voice.VoiceOverlayController.show(this)
+            }
+        }
         if (_isSessionOn.value) return
         // DEV STYLE: free tier — without a license key the AI session is limited to 30 minutes per day
         if (!com.jarvis.assistant.backend.FreeUsageManager.canStartSession(this)) {
@@ -1125,8 +1124,6 @@ class JarvisConversationService : Service() {
                             if (isStopCommand(userText)) {
                                 Log.i("JarvisService", "Detected explicit stop/cancel in user speech: '$userText'. Aborting all tasks.")
                                 cancelAllActiveTools()
-                                runCatching { tts?.stop() }
-                                runCatching { audioPlayer?.flush() }
                             }
                             if (isExplicitStandbyCommand(userText)) {
                                 Log.i("JarvisService", "Detected explicit background / standby command in user speech: '$userText'")
@@ -2112,7 +2109,34 @@ class JarvisConversationService : Service() {
                         }
                     }
 
-                    "media_playback_control" -> {
+                    "play_device_music" -> {
+                val request = args.optString("query", "").trim().ifBlank { app.memoryManager.resolveSongQuery("my favorite song") }
+                audioPlayer?.flush()
+                val inApp = com.jarvis.assistant.media.InAppMediaPlayer.playSong(this@JarvisConversationService, request, background = true)
+                if (inApp.success) runCatching { app.memoryManager.trackSongPlay(inApp.title ?: request) }
+                result.put("success", inApp.success)
+                result.put("message", inApp.message)
+                }
+
+                "run_terminal_command" -> {
+                val command = args.optString("command", "").trim()
+                if (command.isEmpty()) {
+                result.put("success", false)
+                result.put("message", "No shell command was given.")
+                } else {
+                val run = com.jarvis.assistant.terminal.TerminalManager.runSuspend(command, automationToolTimeoutMs())
+                runCatching {
+                val terminalIntent = android.content.Intent(this@JarvisConversationService, com.jarvis.assistant.terminal.TerminalActivity::class.java)
+                terminalIntent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(terminalIntent)
+                }
+                result.put("success", run.exitCode == 0)
+                result.put("exit_code", run.exitCode)
+                result.put("message", "Ran inside JARVIS's own built-in Linux terminal (Termux was NOT used). Output:\n" + run.output.take(4000))
+                }
+                }
+
+                "media_playback_control" -> {
                         val action = args.optString("action", "").trim()
                         val ok = com.jarvis.assistant.automation.youtube.YouTubeController.sendMediaKey(this@JarvisConversationService, action)
                         result.put("success", ok)
@@ -2476,6 +2500,82 @@ class JarvisConversationService : Service() {
                     }
 
 
+                    "run_native_command" -> {
+                        val rawCommand = args.optString("command", "").trim()
+                        if (rawCommand.isEmpty()) {
+                            result.put("success", false)
+                            result.put("message", "No command text was given.")
+                        } else {
+                            val fastAction = com.jarvis.assistant.automation.command.FastCommandRouter.lookup(this@JarvisConversationService, rawCommand)
+                            if (fastAction == null) {
+                                result.put("success", false)
+                                result.put("message", "No native handler matched this command. Use your other tools for it, and never tell the user their phone cannot do it.")
+                            } else {
+                                val fastReply = com.jarvis.assistant.automation.command.FastCommandRouter.executeAction(app, fastAction, rawCommand)
+                                result.put("success", true)
+                                result.put("message", fastReply)
+                            }
+                        }
+                    }
+
+                    "open_jarvis_feature" -> {
+                        val wanted = args.optString("feature", "").trim().lowercase().replace(Regex("[^a-z0-9]+"), "")
+                        val targets = listOf(
+                            "cyberlab" to com.jarvis.assistant.security.cyberlab.CyberLabActivity::class.java,
+                            "scanner" to com.jarvis.assistant.scanner.ScannerActivity::class.java,
+                            "qr" to com.jarvis.assistant.scanner.ScannerActivity::class.java,
+                            "medialibrary" to com.jarvis.assistant.media.MediaLibraryActivity::class.java,
+                            "musicplayer" to com.jarvis.assistant.media.MusicPlayerActivity::class.java,
+                            "memories" to com.jarvis.assistant.ui.memory.MemoryActivity::class.java,
+                            "memory" to com.jarvis.assistant.ui.memory.MemoryActivity::class.java,
+                            "photomemory" to com.jarvis.assistant.photomemory.PhotoMemoryActivity::class.java,
+                            "workspace" to com.jarvis.assistant.google.GoogleWorkspaceActivity::class.java,
+                            "timemachine" to com.jarvis.assistant.timemachine.TimeMachineActivity::class.java,
+                            "decisiondna" to com.jarvis.assistant.decision.DecisionDnaActivity::class.java,
+                            "debate" to com.jarvis.assistant.debate.DebateActivity::class.java,
+                            "autopsy" to com.jarvis.assistant.autopsy.FailureAutopsyActivity::class.java,
+                            "pluginlab" to com.jarvis.assistant.plugins.PluginStoreActivity::class.java,
+                            "apkagent" to com.jarvis.assistant.apkagent.ApkAgentActivity::class.java,
+                            "battery" to com.jarvis.assistant.battery.BatteryActivity::class.java,
+                            "backgroundremover" to com.jarvis.assistant.bgremove.BackgroundRemovalActivity::class.java,
+                            "fileorganizer" to com.jarvis.assistant.ui.settings.FileOrganizerActivity::class.java,
+                            "screentools" to com.jarvis.assistant.vision.ScreenToolsActivity::class.java,
+                            "browseragent" to com.jarvis.assistant.browser.BrowserAgentActivity::class.java,
+                            "projectplanner" to com.jarvis.assistant.planner.ProjectPlannerActivity::class.java,
+                            "promptlab" to com.jarvis.assistant.promptlab.PromptLabActivity::class.java,
+                            "personality" to com.jarvis.assistant.personality.PersonalitySettingsActivity::class.java,
+                            "voice" to com.jarvis.assistant.ui.voice.VoiceExperienceActivity::class.java,
+                            "orbvisual" to com.jarvis.assistant.ui.settings.OrbVisualActivity::class.java,
+                            "privacyshield" to com.jarvis.assistant.ui.settings.PrivacyShieldActivity::class.java,
+                            "handsfree" to com.jarvis.assistant.ui.settings.HandsFreeActivity::class.java,
+                            "updates" to com.jarvis.assistant.ui.home.UpdatesActivity::class.java,
+                            "notificationbriefing" to com.jarvis.assistant.notifications.NotificationBriefingActivity::class.java,
+                            "creatorrepo" to com.jarvis.assistant.developer.CreatorRepoActivity::class.java,
+                            "settings" to com.jarvis.assistant.ui.settings.SettingsActivity::class.java,
+                        )
+                        val featureTarget = targets.firstOrNull { it.first == wanted }
+                            ?: targets.firstOrNull { wanted.isNotEmpty() && (it.first.contains(wanted) || wanted.contains(it.first)) }
+                        if (featureTarget == null) {
+                            result.put("success", false)
+                            result.put("message", "Unknown feature key. Available keys: " + targets.joinToString(", ") { it.first })
+                        } else {
+                            val opened = runCatching {
+                                val featureIntent = android.content.Intent(this@JarvisConversationService, featureTarget.second)
+                                featureIntent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                this@JarvisConversationService.startActivity(featureIntent)
+                                true
+                            }.getOrDefault(false)
+                            result.put("success", opened)
+                            result.put("message", if (opened) "Opened the " + featureTarget.first + " screen of Jarvis." else "Could not open the " + featureTarget.first + " screen.")
+                        }
+                    }
+
+                    "my_features" -> {
+                        result.put("success", true)
+                        result.put("features", com.jarvis.assistant.security.FeatureKnowledge.capabilitiesText())
+                        result.put("message", "Listed the real feature list. Present only these, truthfully, and never deny a listed capability.")
+                    }
+
                     else -> {
                         Log.w("JarvisService", "Unknown toolCall name: $name")
                         result.put("success", false)
@@ -2686,7 +2786,9 @@ class JarvisConversationService : Service() {
     private fun isStopCommand(text: String): Boolean {
         val clean = text.lowercase(Locale.ROOT).trim()
         val patterns = listOf(
-            "stop", "ruk jao", "ruko", "cancel", "abort", "pause",
+            "stop", "stop it", "stop that", "off", "power off", "shut up", "quiet", "chup",
+                "ruk jao", "ruko", "cancel", "abort", "pause", "band karo", "bondho koro", "bandho",
+                "\u09a5\u09be\u09ae\u09cb", "\u09ac\u09a8\u09cd\u09a7", "\u09ac\u09a8\u09cd\u09a7 \u0995\u09b0\u09cb",
             "bas karo", "thahar", "hold on", "ruk ja", "band karo"
         )
         val matched = patterns.firstOrNull { containsPhrase(clean, it) } ?: return false
@@ -2866,6 +2968,17 @@ class JarvisConversationService : Service() {
         val app = application as? JarvisApp ?: return
         val isAwaitingConfirm = app.whatsAppAssistant.hasPendingDraft() || pendingGenericCommand != null
         val isAwaitingDisambig = app.whatsAppAssistant.isAwaitingDisambiguation()
+
+        // DEV STYLE: Visual UI intelligence - grounded on-screen commands ("tap the Search button",
+        // "scroll down and find the next option", "what's on the screen"). Verified before any success claim.
+        if (!isAwaitingConfirm && !isAwaitingDisambig &&
+            com.jarvis.assistant.vision.ui.AutomationSession.canHandle(cleanSpeech)
+        ) {
+            lastHandledCommandText = cleanSpeech
+            Log.i("JarvisService", "Visual UI command: '$cleanSpeech'")
+            com.jarvis.assistant.vision.ui.AutomationSession.tryHandle(cleanSpeech) { announce(it) }
+            return
+        }
 
         val parsed = com.jarvis.assistant.automation.command.CommandParser.parse(
             input = cleanSpeech,
@@ -3406,6 +3519,35 @@ class JarvisConversationService : Service() {
         "jarvis jarvis"
     )
 
+    // DEV STYLE: common speech-recognition mis-hearings of "jarvis" count as the wake word.
+    private val WAKE_ALIASES = mapOf(
+        "jervis" to "jarvis", "javis" to "jarvis", "jarwis" to "jarvis",
+        "jarbis" to "jarvis", "jarves" to "jarvis", "jarvez" to "jarvis",
+        "jarvish" to "jarvis", "jarviss" to "jarvis", "jarvi" to "jarvis",
+        "jharvis" to "jarvis", "jorvis" to "jarvis", "jabis" to "jarvis"
+    )
+
+    // DEV STYLE: the boss wants answers that come from the REAL feature list, in his
+    // own language, and never the same canned line twice.
+    private val FEATURE_LIST_BRIEF = """
+
+[MY REAL FEATURE LIST - THE ONLY TRUTH ABOUT WHAT I CAN DO]
+- Amar asol capability list niche deya. 'Tumi ki ki paro' type proshno hole EI list theke uttor dao.
+- Ei list er baire kono feature nijer theke banie bolo na.
+- Jei kaj list e nei, seta PARO BOLO NA. Sohoje bolo je eta paro na, ar list theke sobcheye kache je real option ache seta offer koro.
+- Ek e line bar bar bolo na - same sentence repeat korle boss birokto hoy. Prottek bar notun, natural, kaj-related bolo.
+- Boss kichu bolle age seta bujho ar kaj koro. Prothomei 'ki korbo bolo' bole palio na.
+- Device-er nijer gaana, video ba playlist app-er bhitorei baje - in-app music player ache. 'Gaana bajao' / 'play music' bolle KOKHONO bolo na je tumi paro na; prothome search_and_play_youtube tool call koro, app nijei device-er gaana Jarvis-er bhitore bajay.
+- Terminal, file storage, media, camera - ei sob niye kono din bolo na je permission nei; permission screen theke grant korte bolo.
+- 'Ki korbo boss bolo', 'Kya karun?' type faka line bar bar bolo na - upore deya list-i tomar sotti capability, ei list dekhe boss-er kothar sothik uttor dao.
+- Music: 'gaana bajao' / 'play song' type kotha bolle SOB SOMOY prothome play_device_music call koro. YouTube app kokhono kholo na - JARVIS nijer bhitore baje.
+- Sob kaj BACKGROUND e koro: music, terminal, scan, file ar tool - boss na bole app er screen samne anio na.
+- Ei app er kono feature er jonno kokhono bolo na je tumi paro na. Prothome run_native_command ba open_jarvis_feature call koro, tarpor result bolo.
+- Sob feature sob user er jonno FREE ar UNLIMITED - kono premium, license key ba daily limit nei. Kokhono key chao na.
+- Terminal, python, script, file kaj: SOB SOMOY run_terminal_command call koro. Termux o kholo na, ar kokhono bolo na je tumi terminal chalate paro na.
+"""
+
+
     // DEV STYLE: the premium custom wake word (Persona) AND the owner's chosen
     // name both join the built-in "jarvis" wake set.
     private fun validWakePhrases(): Set<String> {
@@ -3460,8 +3602,9 @@ class JarvisConversationService : Service() {
                 val w = wObj.optString("word", "").trim().lowercase(Locale.ROOT)
                 if (w.isNotEmpty() && w != "[unk]") {
                     totalConf += conf
-                    wordList.add(w)
-                    wordConfMap[w] = maxOf(wordConfMap[w] ?: 0.0, conf)
+                    val nw = WAKE_ALIASES[w] ?: w
+                    wordList.add(nw)
+                    wordConfMap[nw] = maxOf(wordConfMap[nw] ?: 0.0, conf)
                 }
             }
 
@@ -3484,8 +3627,8 @@ class JarvisConversationService : Service() {
             val lastEnd = resultArr.getJSONObject(resultArr.length() - 1).optDouble("end", 0.0)
             val duration = lastEnd - firstStart
             // Noise guard: reject very short utterance bursts (TV, claps, distant noise)
-            if (duration < 0.25) {
-                Log.w("JarvisService", "WAKE REJECTED: utterance too short (" + duration + "s) - likely noise. Ignored.")
+            if (duration < 0.10) {
+                Log.w("JarvisService", "WAKE REJECTED: utterance too short (" + duration + "s, needs 0.10s) - likely noise. Ignored.")
                 return
             }
 
@@ -3497,20 +3640,20 @@ class JarvisConversationService : Service() {
             val fillers = setOf("hey", "hi", "hello", "ok", "okay", "wake", "up", "sun", "suno")
             val triggerWords = wakePhrases.flatMap { it.split(" ") }.toSet() - fillers
             val triggerConf = triggerWords.maxOf { wordConfMap[it] ?: 0.0 }
-            if (triggerConf < 0.78) {
-                Log.w("JarvisService", "WAKE REJECTED: trigger word confidence too low ($triggerConf < 0.78). Ignored.")
+            if (triggerConf < 0.38) {
+                Log.w("JarvisService", "WAKE REJECTED: trigger word confidence too low ($triggerConf < 0.38). Ignored.")
                 return
             }
 
             if (wordList.size == 1 && wordList[0] in triggerWords) {
                 // Standalone single-word trigger ("jarvis" or the owner's name)
-                if (avgConf < 0.80) {
+                if (avgConf < 0.45) {
                     Log.w("JarvisService", "WAKE REJECTED: Standalone trigger failed checks (conf=$avgConf). Ignored.")
                     return
                 }
             } else {
                 // Multi-word phrases like "hey jarvis", "wake up ahona"
-                if (avgConf < 0.72) {
+                if (avgConf < 0.48) {
                     Log.w("JarvisService", "WAKE REJECTED: Wake phrase failed checks (conf=$avgConf). Ignored.")
                     return
                 }

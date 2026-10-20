@@ -44,3 +44,20 @@ This ZIP contains the actual modified Android source, not a patch to apply and n
 
 ## Verification
 The editor serves these modified sources and includes them in this ZIP. Native APK compilation and real-device microphone, MediaProjection, TTS, wake-word, and permissions tests have not been run in the web workspace. Build with the project's normal Android toolchain and test on a device before release. No release signing or app identity checks were removed.
+
+## Visual UI Intelligence (grounded, verified screen control)
+
+- New package `vision/ui`: `UiCommandPlanner`, `UiTargetResolver`, `UiActionExecutor`,
+  `UiVerifier`, `UiScreenOcr` and `AutomationSession`.
+- Spoken UI commands now work directly ("tap the Search button", "find the Create button and open it",
+  "scroll down and find the next option", "go back", "what's on the screen") in English, Banglish and Bangla.
+- Targets are grounded only on real screen evidence (accessibility node text, content description,
+  resource id, position, or OCR of the screen text). Nothing is tapped because a model predicted it.
+- Semantic accessibility actions come first; a coordinate tap is used only when the node refuses.
+- Every action is verified by re-inspecting the screen. A tap alone is never reported as success, and an
+  action that was dispatched but produced no change is reported as unverified instead of retried blindly.
+- Ambiguous matches ask the user to choose; blocked/secure screens and a disabled accessibility service are
+  reported as exact Android limitations rather than hidden.
+- Reuses the existing stack: `JarvisAccessibilityService`, `UiGroundingEngine`, `ScreenSignatureCalculator`,
+  `AgentTaskEngine`, `ScreenCaptureManager`, ML Kit text recognition and the existing TTS/voice path.
+- Existing device/app command routing, YouTube/WhatsApp automation, package names and signing keys untouched.

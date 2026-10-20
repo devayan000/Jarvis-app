@@ -11,10 +11,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import com.jarvis.assistant.util.ThemeManager
 
-/**
- * Termux-style terminal screen. Commands run in the background via TerminalManager
- * and keep running even when you leave the screen; history is restored on return.
- */
+/** Termux-style terminal screen. Commands run in the background via TerminalManager. */
 class TerminalActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -26,28 +23,26 @@ class TerminalActivity : AppCompatActivity() {
             setTextIsSelectable(true)
             setPadding(24, 24, 24, 24)
             text = TerminalManager.historyList().joinToString("\n") { "$ " + it.command + "\n" + it.output + "\n" }
-                .ifBlank {
-                    "Jarvis Terminal\nType a shell command and press Run.\n" +
-                    "Background-safe: commands keep running if you leave this screen.\n" +
-                    "Python fix: 'python file.py' now auto-installs Python inside the Linux env on first use.\n"
-                }
+                .ifBlank { "Jarvis Terminal\nType a shell command and press Run.\n" }
         }
         val scroll = ScrollView(this).apply {
             addView(out, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         val input = EditText(this).apply {
-            hint = "sh command"
-            setSingleLine(true)
-            imeOptions = EditorInfo.IME_ACTION_GO
+            hint = "sh command - Enter for a new line, RUN to execute"
+            setSingleLine(false)
+            maxLines = 6
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            imeOptions = EditorInfo.IME_FLAG_NO_ENTER_ACTION
         }
         val run = Button(this).apply { text = "Run" }
-        val stop = Button(this).apply { text = "Stop" }
         val bottom = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(16, 8, 16, 8)
             addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(run, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            addView(stop, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         val clear = Button(this).apply { text = "Clear" }
         val root = LinearLayout(this).apply {
@@ -68,8 +63,7 @@ class TerminalActivity : AppCompatActivity() {
             val cmd = input.text?.toString()?.trim().orEmpty()
             if (cmd.isNotBlank()) {
                 input.setText("")
-                out.append("\n$ " + cmd + "  (running in background...)")
-                scroll.post { scroll.fullScroll(ScrollView.FOCUS_DOWN) }
+                out.append("\n$ " + cmd)
                 TerminalManager.run(cmd) { r ->
                     runOnUiThread {
                         out.append("\n" + r.output + "\n")
@@ -79,10 +73,6 @@ class TerminalActivity : AppCompatActivity() {
             }
         }
         run.setOnClickListener { execute() }
-        stop.setOnClickListener {
-            TerminalManager.stopCurrent()
-            out.append("\n(stopped the running command)")
-        }
         input.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) { execute(); true } else false
         }

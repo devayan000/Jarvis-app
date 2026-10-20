@@ -101,6 +101,89 @@ object PermissionHelper {
         }
     }
 
+    fun hasMediaStoragePermission(context: Context): Boolean {
+
+        val perms = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+
+            arrayOf(
+
+                Manifest.permission.READ_MEDIA_IMAGES,
+
+                Manifest.permission.READ_MEDIA_VIDEO,
+
+                Manifest.permission.READ_MEDIA_AUDIO
+
+            )
+
+        } else {
+
+            arrayOf(
+
+                Manifest.permission.READ_EXTERNAL_STORAGE,
+
+                Manifest.permission.WRITE_EXTERNAL_STORAGE
+
+            )
+
+        }
+
+        return perms.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
+
+    }
+
+
+    fun hasAllFilesAccess(context: Context): Boolean {
+
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+
+            runCatching { android.os.Environment.isExternalStorageManager() }.getOrDefault(true)
+
+        } else true
+
+    }
+
+
+    fun requestAllFilesAccess(context: Context) {
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+
+            runCatching {
+
+                context.startActivity(
+
+                    Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+
+                        data = android.net.Uri.parse("package:" + context.packageName)
+
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+                    }
+
+                )
+
+            }.onFailure {
+
+                runCatching {
+
+                    context.startActivity(
+
+                        Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION).apply {
+
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+                        }
+
+                    )
+
+                }
+
+            }
+
+        }
+
+    }
+
+
     fun hasAllRequiredPermissions(context: Context): Boolean {
         return hasRecordAudioPermission(context) &&
                hasNotificationPermission(context) &&

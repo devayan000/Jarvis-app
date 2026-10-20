@@ -8,7 +8,6 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import com.jarvis.assistant.JarvisApp
 import com.jarvis.assistant.automation.whatsapp.WhatsAppAutoReplyManager
-import com.jarvis.assistant.util.OfflineSpeaker
 
 /**
  * Optional notification listener. Only active after the user grants notification access in Android Settings.
@@ -55,9 +54,6 @@ class JarvisNotificationListenerService : NotificationListenerService() {
         val category = n.category ?: ""
         NotificationBriefingBuilder.addNotification(packageName, title, text, category, sbn.id, sbn.postTime)
 
-        // DEV STYLE — live announcement: Jarvis says who messaged, as it arrives.
-        announceSender(packageName, title, n, sbn)
-
         // DEV STYLE — WhatsApp Auto Reply module hook
         if (packageName in WhatsAppAutoReplyManager.WHATSAPP_PACKAGES) {
             runCatching {
@@ -65,32 +61,6 @@ class JarvisNotificationListenerService : NotificationListenerService() {
                 WhatsAppAutoReplyManager.get(applicationContext).handleNotification(title, text, replyAction)
             }
         }
-    }
-
-    private val announcedKeys = HashSet<String>()
-
-    private fun announceSender(packageName: String, title: String, n: Notification, sbn: StatusBarNotification) {
-        try {
-            if (sbn.isOngoing) return
-            if (packageName == "com.android.systemui") return
-            val messagingApps = setOf(
-                "com.whatsapp", "com.whatsapp.w4b", "org.telegram.messenger", "org.telegram.messenger.web",
-                "com.facebook.orca", "com.google.android.apps.messaging", "com.viber.voip", "com.discord"
-            )
-            val isMessage = n.category == Notification.CATEGORY_MESSAGE ||
-                packageName in messagingApps ||
-                packageName in WhatsAppAutoReplyManager.WHATSAPP_PACKAGES
-            if (!isMessage) return
-            val key = packageName + ":" + sbn.id + ":" + title
-            if (key in announcedKeys) return
-            announcedKeys.add(key)
-            if (announcedKeys.size > 300) announcedKeys.clear()
-            val appLabel = runCatching {
-                packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString()
-            }.getOrNull() ?: packageName
-            val who = title.ifBlank { appLabel }
-            OfflineSpeaker.speak(applicationContext, who + " ka message aaya hai, Boss. App: " + appLabel + ".")
-        } catch (_: Exception) { }
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?) {

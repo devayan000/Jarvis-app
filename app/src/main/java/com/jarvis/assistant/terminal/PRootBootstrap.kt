@@ -36,6 +36,27 @@ object PRootBootstrap {
 
     private fun prootBin(): File = File(baseDir(), "proot")
 
+    /** True when a tool is already installed inside the Linux rootfs. */
+    fun hasTool(tool: String): Boolean {
+        val names = listOf(
+            "bin/" + tool, "usr/bin/" + tool, "sbin/" + tool, "usr/sbin/" + tool,
+            "bin/" + tool + "3", "usr/bin/" + tool + "3"
+        )
+        return names.any { File(rootfsDir(), it).exists() }
+    }
+
+    /** Runs one command inside the Linux rootfs and returns (ok, output). */
+    fun runRaw(inner: String): Pair<Boolean, String> = runCatching {
+        val process = ProcessBuilder(launchCommand(inner)).redirectErrorStream(true).start()
+        val output = StringBuilder()
+        val reader = Thread { process.inputStream.bufferedReader().forEachLine { output.appendLine(it) } }
+        reader.start()
+        val exited = process.waitFor(20, java.util.concurrent.TimeUnit.MINUTES)
+        if (!exited) process.destroyForcibly()
+        reader.join(3000)
+        (exited && process.exitValue() == 0) to output.toString().trim()
+    }.getOrElse { false to (it.message ?: "unknown error") }
+
     private fun rootfsDir(): File = File(baseDir(), "rootfs")
 
     fun isReady(): Boolean {
@@ -92,24 +113,6 @@ object PRootBootstrap {
         if (appFiles.isNotBlank()) args += listOf("-b", "$appFiles:/jarvis-files")
         args += listOf("/bin/sh", "-c", inner)
         return args
-    }
-
-    /** Runs `apk add` inside the rootfs so python3/nodejs/etc. become available (first use). */
-    fun ensurePackages(packages: List<String>): Boolean {
-        val pkgs = packages.filter { it.isNotBlank() }.distinct()
-        if (pkgs.isEmpty()) return true
-        return runCatching {
-            val pb = ProcessBuilder(launchCommand("apk add --no-cache " + pkgs.joinToString(" ")))
-                .redirectErrorStream(true)
-            pb.environment()["HOME"] = "/root"
-            val proc = pb.start()
-            val exited = proc.waitFor(600, java.util.concurrent.TimeUnit.SECONDS)
-            if (!exited) {
-                proc.destroyForcibly()
-                return false
-            }
-            proc.exitValue() == 0
-        }.getOrDefault(false)
     }
 
     private fun download(url: String, dest: File) {

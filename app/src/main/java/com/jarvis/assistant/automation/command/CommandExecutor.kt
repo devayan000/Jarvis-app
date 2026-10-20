@@ -24,8 +24,29 @@ class CommandExecutor(
     suspend fun execute(command: JarvisCommand): String = withContext(Dispatchers.Main) {
         Log.i(TAG, "Executing command: $command")
         when (command) {
+            // DEV STYLE: AI Background Remover
+            is JarvisCommand.RemoveBackground -> {
+                val appContext = com.jarvis.assistant.JarvisApp.instance
+                appContext.startActivity(
+                    Intent(appContext, com.jarvis.assistant.bgremove.BackgroundRemovalActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+                "Opening the AI Background Remover."
+            }
             // YouTube
             is JarvisCommand.PlayYouTube -> {
+
+                // DEV STYLE: songs already on this device play inside Jarvis itself.
+                val ctx = com.jarvis.assistant.JarvisApp.instance
+                val q = command.query.trim().lowercase()
+                val localTracks = runCatching { com.jarvis.assistant.media.MusicStore(ctx).songs() }.getOrDefault(emptyList<com.jarvis.assistant.media.MusicTrack>())
+                val generic = q.isBlank() || listOf("music", "song", "songs", "gaana", "gana", "gaan", "track", "playlist", "my favorite song").any { q == it || q.contains(it) }
+                val localIndex = if (generic) 0 else localTracks.indexOfFirst { it.title.lowercase().contains(q) || it.artist.lowercase().contains(q) }
+                if (localTracks.isNotEmpty() && localIndex >= 0) {
+                    com.jarvis.assistant.media.JarvisMusicPlayer.play(ctx, localTracks, localIndex)
+                    return@withContext "Chalo Sir, apnar library theke " + localTracks[localIndex].title + " play korchi"
+                }
+
                 val resolvedSong = memoryManager.resolveSongQuery(command.query)
                 memoryManager.trackSongPlay(resolvedSong)
                 youtubeManager.playVideo(resolvedSong)

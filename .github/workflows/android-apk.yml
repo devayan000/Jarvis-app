@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-debug-apk:
@@ -65,13 +65,6 @@ jobs:
           key-password: ${{ secrets.JARVIS_RELEASE_KEY_PASSWORD }}
           certificate-sha256: ${{ secrets.JARVIS_RELEASE_CERT_SHA256 }}
 
-      - name: Restore stable debug signing key
-        run: |
-          if [ -f .github/debug.keystore.base64 ]; then
-            mkdir -p ~/.android
-            base64 -d .github/debug.keystore.base64 > ~/.android/debug.keystore
-          fi
-
       - name: Build debug APK with the Gradle wrapper (:app assembleDebug)
         run: ./gradlew :app:assembleDebug --stacktrace --warning-mode all
 
@@ -94,36 +87,41 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-
-  publish-release:
-    name: Publish APK release (public download link)
-    needs: build-debug-apk
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-
-    steps:
-      - name: Download built APK
-        uses: actions/download-artifact@v4
-        with:
-          name: DEV-STYLE-Jarvis-debug-apk
-          path: apk
-
-      - name: Compute SHA-256
+      - name: Verify the APK signature
+        if: success()
         run: |
-          APK=$(find apk -name '*.apk' | head -1)
+          set -euo pipefail
+          APK=$(find app/build/outputs/apk -type f -name '*.apk' -print -quit)
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* 2>/dev/null | sort -V | tail -1)
+          if [ -z "$BT" ]; then BT=/usr/local/lib/android/sdk/build-tools/34.0.0; fi
+          "$BT/apksigner" verify --print-certs "$APK" | tee apk-cert.txt
+          echo "Signing certificate SHA-256 printed above."
+
+      - name: Show the APK checksum
+        if: success()
+        run: |
+          APK=$(find app/build/outputs/apk -type f -name '*.apk' -print -quit)
           echo "APK: $APK"
           sha256sum "$APK" | tee apk-sha256.txt
 
-      - name: Create GitHub release with the APK
+      # The artifact download is a .zip that some Android file managers cannot unpack.
+      # A release asset gives a direct .apk download (no zip, no unzip step).
+      - name: Publish a direct APK download
+        if: success() && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="apk-build-${{ github.run_number }}"
-          APK=$(find apk -name '*.apk' | head -1)
-          cp "$APK" app-debug.apk
-          gh release create "$TAG" app-debug.apk apk-sha256.txt \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "Jarvis APK - build ${{ github.run_number }}" \
-            --notes "Latest Jarvis debug APK with all current fixes. Download app-debug.apk below and install it on your phone."
+          set -euo pipefail
+          APK=$(find app/build/outputs/apk -type f -name '*.apk' -print -quit)
+          TAG="apk-build-${GITHUB_RUN_NUMBER}"
+          NAME="Jarvis-${GITHUB_RUN_NUMBER}.apk"
+          NOTES="Direct install: download the .apk asset below - there is no zip to unpack. Signed with the project's permanent release key. The SHA-256 is printed in this run's log and attached as apk-sha256.txt."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK#$NAME" apk-sha256.txt apk-cert.txt --clobber
+          else
+            gh release create "$TAG" "$APK#$NAME" apk-sha256.txt apk-cert.txt \
+              --target "${GITHUB_REF_NAME}" \
+              --title "Jarvis APK - build ${GITHUB_RUN_NUMBER}" \
+              --notes "$NOTES"
+          fi
+          echo "Direct download: https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${NAME}"

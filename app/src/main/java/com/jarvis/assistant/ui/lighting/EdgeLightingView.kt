@@ -9,35 +9,40 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.os.SystemClock
 import android.view.View
+import com.jarvis.assistant.ui.voice.VoiceOverlayGlass
+import com.jarvis.assistant.ui.voice.VoiceOverlayState
+import kotlin.math.sin
 
 /**
- * DEV STYLE: soft, translucent pastel rainbow edge-lighting glow.
- * A rounded-rect ring around the screen edges with an animated gradient that
- * slowly flows around the border. Layered translucent strokes create the soft
- * glow with pure hardware rendering, throttled to ~30 FPS to keep battery use low.
+ * DEV STYLE: four-sided animated edge lighting. A thin luminous rounded-rect outline hugs
+ * every screen edge while cyan, electric blue, violet and magenta light flows around it,
+ * with a soft outer bloom from stacked translucent strokes. Pure hardware rendering at
+ * about 30 FPS, frozen when motion is reduced.
  */
 class EdgeLightingView(context: Context) : View(context) {
 
     companion object {
-        // Pastel rainbow palette - exact brand colors, in flow order.
-        val PASTEL_COLORS = intArrayOf(
-            0xFFFF9DAD.toInt(), // Coral Pink
-            0xFFFFD0C2.toInt(), // Soft Peach
-            0xFFFFF3A6.toInt(), // Pastel Yellow
-            0xFFA8F2D0.toInt(), // Mint Green
-            0xFF91E8F5.toInt(), // Cyan
-            0xFF9BCBFF.toInt(), // Sky Blue
-            0xFFD5A6FF.toInt()  // Lavender Purple
+        // DEV STYLE: warm orange melting into magenta, violet, blue and cyan - like the reference.
+        val SPECTRUM = intArrayOf(
+            0xFFFF6A1A.toInt(),
+            0xFFE91E63.toInt(),
+            VoiceOverlayGlass.MAGENTA,
+            VoiceOverlayGlass.VIOLET,
+            0xFF2F6BFF.toInt(),
+            VoiceOverlayGlass.CYAN,
+            0xFF19D2E8.toInt(),
+            0xFFFF6A1A.toInt()
         )
-        private const val FRAME_MS = 32L // ~30 FPS
+        private const val FRAME_MS = 33L
     }
 
-    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-    }
+    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private var phase = 0f
     private var lastFrame = 0L
     private var running = false
+    private var state = VoiceOverlayState.IDLE
+    private var amplitude = 0f
+    private var reducedMotion = false
 
     /** Call with true to animate, false to freeze (during fade-out). */
     fun setRunning(run: Boolean) {
@@ -48,6 +53,23 @@ class EdgeLightingView(context: Context) : View(context) {
         }
     }
 
+    fun setState(next: VoiceOverlayState) {
+        if (state != next) {
+            state = next
+            postInvalidateOnAnimation()
+        }
+    }
+
+    /** Voice level between 0 and 1, used for the gentle speaking pulses. */
+    fun setAmplitude(level: Float) {
+        amplitude = level.coerceIn(0f, 1f)
+    }
+
+    fun setReducedMotion(reduced: Boolean) {
+        reducedMotion = reduced
+        postInvalidateOnAnimation()
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val w = width.toFloat()
@@ -56,41 +78,70 @@ class EdgeLightingView(context: Context) : View(context) {
 
         val cx = w / 2f
         val cy = h / 2f
-        val inset = -30f // glow slightly outside the visible edge
+        val inset = -dp(26f)
         val ring = RectF(inset, inset, w - inset, h - inset)
+        val corner = dp(46f)
 
-        // Flowing pastel gradient, rotated over time.
         val matrix = Matrix()
         matrix.postRotate(phase, cx, cy)
-        val gradSpan = (w + h) * 0.55f
+        val span = (w + h) * 0.5f
         val shader = LinearGradient(
-            cx - gradSpan, cy, cx + gradSpan, cy,
-            PASTEL_COLORS, null, Shader.TileMode.MIRROR
+            cx - span, cy, cx + span, cy,
+            SPECTRUM, null, Shader.TileMode.MIRROR
         )
         shader.setLocalMatrix(matrix)
         ringPaint.shader = shader
 
-        // Layered strokes: wide translucent halo -> narrow brighter core = soft glow.
+        val brightness = brightnessFor(state) * if (reducedMotion) 0.72f else 1f
+        val wave = (sin(SystemClock.uptimeMillis() / 1000f * 3.1f) * 0.5f + 0.5f)
+        val pulse = when {
+            state == VoiceOverlayState.SPEAKING && !reducedMotion -> 1f + (0.12f + amplitude * 0.34f) * wave
+            !reducedMotion -> 1f + 0.05f * wave
+            else -> 1f
+        }
+
         val layers = arrayOf(
-            floatArrayOf(110f, 0.12f),
-            floatArrayOf(72f, 0.18f),
-            floatArrayOf(44f, 0.26f),
-            floatArrayOf(24f, 0.38f),
-            floatArrayOf(10f, 0.50f)
+            floatArrayOf(dp(156f), 0.16f),
+            floatArrayOf(dp(108f), 0.24f),
+            floatArrayOf(dp(74f), 0.34f),
+            floatArrayOf(dp(50f), 0.46f),
+            floatArrayOf(dp(32f), 0.58f),
+            floatArrayOf(dp(18f), 0.74f),
+            floatArrayOf(dp(7f), 1.00f)
         )
         for (layer in layers) {
-            ringPaint.strokeWidth = layer[0]
-            ringPaint.alpha = (255f * layer[1]).toInt()
-            canvas.drawRoundRect(ring, 44f, 44f, ringPaint)
+            ringPaint.strokeWidth = layer[0] * pulse
+            ringPaint.alpha = (255f * layer[1] * brightness).toInt().coerceIn(0, 255)
+            canvas.drawRoundRect(ring, corner, corner, ringPaint)
         }
 
         if (running) {
             val now = SystemClock.uptimeMillis()
             if (lastFrame == 0L || now - lastFrame >= FRAME_MS) {
-                phase = (phase + 0.9f) % 360f
+                if (!reducedMotion) {
+                    phase = (phase + speedFor(state)) % 360f
+                }
                 lastFrame = now
             }
             postInvalidateOnAnimation()
         }
     }
+
+    private fun speedFor(value: VoiceOverlayState): Float = when (value) {
+        VoiceOverlayState.WAKE -> 2.2f
+        VoiceOverlayState.LISTENING -> 0.9f
+        VoiceOverlayState.PROCESSING -> 1.6f
+        VoiceOverlayState.SPEAKING -> 0.6f
+        VoiceOverlayState.IDLE -> 0.35f
+    }
+
+    private fun brightnessFor(value: VoiceOverlayState): Float = when (value) {
+        VoiceOverlayState.WAKE -> 1.38f
+        VoiceOverlayState.LISTENING -> 1.16f
+        VoiceOverlayState.PROCESSING -> 1.06f
+        VoiceOverlayState.SPEAKING -> 1.26f
+        VoiceOverlayState.IDLE -> 0.84f
+    }
+
+    private fun dp(value: Float): Float = value * resources.displayMetrics.density
 }

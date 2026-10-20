@@ -3,6 +3,7 @@ package com.jarvis.assistant.ui.settings
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.os.Bundle
@@ -42,7 +43,22 @@ class ApiConnectionActivity : AppCompatActivity() {
 
         setupUI()
         loadCurrentPreferences()
+        refreshOrbStyleStatus()
         setupListeners()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::binding.isInitialized) refreshOrbStyleStatus()
+    }
+
+    private fun refreshOrbStyleStatus() {
+        val label = when (preferences.orbStyle) {
+            "voice-orb" -> "Voice Orb"
+            "face-flow" -> "Face Flow 3D"
+            else -> "Speaking Orb"
+        }
+        binding.tvOrbStyleStatus.text = "Current: " + label
     }
 
     private fun setupUI() {
@@ -90,6 +106,10 @@ class ApiConnectionActivity : AppCompatActivity() {
     }
 
     private fun setupListeners() {
+        binding.btnOrbStyle.setOnClickListener {
+            startActivity(Intent(this, OrbVisualActivity::class.java))
+        }
+
         binding.btnPasteKey.setOnClickListener {
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             val item = clipboard.primaryClip?.getItemAt(0)
@@ -137,8 +157,7 @@ class ApiConnectionActivity : AppCompatActivity() {
             (40 * resources.displayMetrics.density).toInt()
         ).apply { topMargin = (12 * resources.displayMetrics.density).toInt() }
         researchBtn.setOnClickListener {
-            runCatching { startActivity(android.content.Intent(this, com.jarvis.assistant.developer.GitHubResearchActivity::class.java)) }
-                .onFailure { Toast.makeText(this, "Developer Agent not available: " + (it.message ?: "unknown"), Toast.LENGTH_LONG).show() }
+            startActivity(android.content.Intent(this, com.jarvis.assistant.developer.GitHubResearchActivity::class.java))
         }
         (binding.btnImgbbKey.parent as? android.view.ViewGroup)?.addView(researchBtn)
 
@@ -151,24 +170,9 @@ class ApiConnectionActivity : AppCompatActivity() {
             (40 * resources.displayMetrics.density).toInt()
         ).apply { topMargin = (12 * resources.displayMetrics.density).toInt() }
         terminalBtn.setOnClickListener {
-            runCatching { startActivity(android.content.Intent(this, com.jarvis.assistant.terminal.TerminalActivity::class.java)) }
-                .onFailure { Toast.makeText(this, "Terminal not available: " + (it.message ?: "unknown"), Toast.LENGTH_LONG).show() }
+            startActivity(android.content.Intent(this, com.jarvis.assistant.terminal.TerminalActivity::class.java))
         }
         (binding.btnImgbbKey.parent as? android.view.ViewGroup)?.addView(terminalBtn)
-
-        // DEV STYLE - Dev Hub: GitHub / Vercel tokens + code download (crash-proof launcher)
-        val devHubBtn = com.google.android.material.button.MaterialButton(this)
-        devHubBtn.text = "Dev Hub (GitHub / Vercel / Code Download)"
-        devHubBtn.isAllCaps = false
-        devHubBtn.layoutParams = android.widget.LinearLayout.LayoutParams(
-            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-            (40 * resources.displayMetrics.density).toInt()
-        ).apply { topMargin = (12 * resources.displayMetrics.density).toInt() }
-        devHubBtn.setOnClickListener {
-            runCatching { startActivity(android.content.Intent(this, com.jarvis.assistant.developer.DevHubActivity::class.java)) }
-                .onFailure { Toast.makeText(this, "Dev Hub not available: " + (it.message ?: "unknown"), Toast.LENGTH_LONG).show() }
-        }
-        (binding.btnImgbbKey.parent as? android.view.ViewGroup)?.addView(devHubBtn)
     }
 
     private fun updateImgbbStatus() {

@@ -26,9 +26,9 @@ android {
     defaultConfig {
         applicationId = "com.jarvis.assistant"
         minSdk = 26
-        targetSdk = 34
-        versionCode = 151
-        versionName = "3.0.1"
+        targetSdk = 28
+        versionCode = 152
+        versionName = "3.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "DEVELOPER_NAME", buildConfigString(developerName.ifBlank { "Unverified developer" }))

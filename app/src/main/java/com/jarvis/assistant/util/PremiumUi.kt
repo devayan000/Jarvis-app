@@ -3,6 +3,7 @@ package com.jarvis.assistant.util
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.widget.Button
 
 /**
@@ -27,12 +28,19 @@ object PremiumUi {
 
     /** Primary action: deep gradient pill, white bold text. */
     fun premiumButton(b: Button) {
-        val gd = GradientDrawable()
-        gd.shape = GradientDrawable.RECTANGLE
-        gd.cornerRadius = 28f
-        gd.colors = intArrayOf(VIOLET_DARK.toInt(), VIOLET.toInt())
-        gd.orientation = GradientDrawable.Orientation.LEFT_RIGHT
-        b.background = gd
+        val body = GradientDrawable()
+        body.shape = GradientDrawable.RECTANGLE
+        body.cornerRadius = 28f
+        body.colors = intArrayOf(VIOLET_DARK.toInt(), VIOLET.toInt())
+        body.orientation = GradientDrawable.Orientation.LEFT_RIGHT
+        body.setStroke(dp(1), 0x59FFFFFF)
+        val sheen = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(0x33FFFFFF, 0x00FFFFFF)
+        )
+        sheen.cornerRadius = 28f
+        b.background = LayerDrawable(arrayOf(body, sheen))
+        b.elevation = dp(6).toFloat()
         b.setTextColor(Color.WHITE)
         b.isAllCaps = true
         b.letterSpacing = 0.08f
@@ -63,14 +71,23 @@ object PremiumUi {
 
     /** Premium glass card surface for any container view. */
     fun premiumCard(v: android.view.View) {
-        val gd = GradientDrawable()
-        gd.shape = GradientDrawable.RECTANGLE
-        gd.cornerRadius = 26f
-        gd.colors = intArrayOf(0xFFFDFCFF.toInt(), LAVENDER_SOFT.toInt())
-        gd.orientation = GradientDrawable.Orientation.TL_BR
-        gd.setStroke(dp(1), 0x335B4B8A)
-        v.background = gd
-        v.elevation = dp(6).toFloat()
+        val body = GradientDrawable()
+        body.shape = GradientDrawable.RECTANGLE
+        body.cornerRadius = 26f
+        body.colors = intArrayOf(0xFFFDFCFF.toInt(), LAVENDER_SOFT.toInt())
+        body.orientation = GradientDrawable.Orientation.TL_BR
+        body.setStroke(dp(1), 0x335B4B8A)
+        val rim = GradientDrawable()
+        rim.shape = GradientDrawable.RECTANGLE
+        rim.cornerRadius = 24f
+        rim.setStroke(dp(1), 0x2E8B5CF6)
+        val sheen = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(0x26FFFFFF, 0x00FFFFFF)
+        )
+        sheen.cornerRadius = 26f
+        v.background = LayerDrawable(arrayOf(body, sheen, rim))
+        v.elevation = dp(8).toFloat()
         v.setPadding(dp(18), dp(16), dp(18), dp(16))
     }
 

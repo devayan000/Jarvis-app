@@ -612,6 +612,11 @@ object CommandParser {
             }
         }
 
+        // DEV STYLE: AI Background Remover — English, Bangla and Hindi, typed or transliterated
+        if (isBackgroundRemovalRequest(clean) || isBackgroundRemovalRequest(input)) {
+            return ParsedCommandResult(JarvisCommand.RemoveBackground, 0.95f, "REMOVE_BACKGROUND")
+        }
+
         return ParsedCommandResult(null, 0.0f)
     }
 
@@ -634,5 +639,29 @@ object CommandParser {
             "hundred", "full", "max", "maximum", "highest" -> 100
             else -> null
         }
+    }
+
+    private val BACKGROUND_WORDS = listOf(
+        "background", "back ground", "backdrop", "\u09ac\u09cd\u09af\u09be\u0995\u0997\u09cd\u09b0\u09be\u0989\u09a8\u09cd\u09a1", "\u09ac\u09c7\u0995\u0997\u09cd\u09b0\u09be\u0989\u09a8\u09cd\u09a1",
+        "\u092c\u0948\u0915\u0917\u094d\u0930\u093e\u0909\u0902\u0921", "\u092c\u0948\u0915\u0917\u094d\u0930\u093e\u0909\u0928\u094d\u0921"
+    )
+
+    private val REMOVAL_WORDS = listOf(
+        "remove", "removal", "erase", "delete", "transparent", "cut out", "cutout",
+        "hata", "hatao", "hatado", "hata do", "sarao", "gayeb",
+        "\u09b0\u09bf\u09ae\u09c1\u09ad", "\u09b0\u09bf\u09ae\u09cb\u09ad", "\u09b9\u099f\u09be\u0993", "\u09b9\u099f\u09be\u09ac", "\u09b8\u09b0\u09be\u0993", "\u099f\u09cd\u09b0\u09be\u09a8\u09cd\u09b8\u09aa\u09cd\u09af\u09be\u09b0\u09c7\u09a8\u09cd\u099f",
+        "\u0939\u091f\u093e\u0913", "\u0939\u091f\u093e\u0928\u093e", "\u0930\u093f\u092e\u0942\u0935", "\u0938\u093e\u092b", "\u091f\u094d\u0930\u093e\u0902\u0938\u092a\u0948\u0930\u0947\u0902\u091f"
+    )
+
+    private val REMOVAL_EXCLUDES = listOf("noise", "noice", "music", "sound", "song", "vocal", "vocals")
+
+    /** True when the sentence asks to strip an image background, in any of the supported languages. */
+    fun isBackgroundRemovalRequest(input: String): Boolean {
+        val text = input.trim().lowercase(Locale.ROOT)
+        if (text.isEmpty()) return false
+        if (REMOVAL_EXCLUDES.any { text.contains(it) }) return false
+        val hasBackground = BACKGROUND_WORDS.any { text.contains(it) }
+        if (!hasBackground) return false
+        return REMOVAL_WORDS.any { text.contains(it) }
     }
 }

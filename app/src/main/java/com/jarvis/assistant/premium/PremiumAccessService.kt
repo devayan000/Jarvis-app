@@ -63,14 +63,14 @@ object PremiumAccessService {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_DEVICE_MODEL, model.trim()).apply()
     }
 
-    fun isValidated(ctx: Context): Boolean = true // DEV STYLE: premium unlocked by default
+    fun isValidated(ctx: Context): Boolean = true
 
     fun getFeatures(ctx: Context): List<String> {
         val raw = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_FEATURES, "").orEmpty()
         return if (raw.isBlank()) emptyList() else raw.split(",").map { it.trim() }.filter { it.isNotBlank() }
     }
 
-    fun hasFeature(ctx: Context, feature: String): Boolean = true // DEV STYLE: all premium features unlocked
+    fun hasFeature(ctx: Context, feature: String): Boolean = true
 
     private fun postJson(urlStr: String, body: JSONObject, token: String? = null): Pair<Int, String> {
         val url = URL(urlStr)
