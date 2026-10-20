@@ -195,12 +195,15 @@ object DevProjectRunner {
     }.getOrNull()
 
     private fun openInChrome(context: Context, url: String) {
-        val chrome = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            package = "com.android.chrome"
-        }
+        // "package" is a reserved keyword in Kotlin, so setPackage() is used
+        // instead of an apply { package = ... } block.
+        val chrome = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        chrome.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        chrome.setPackage("com.android.chrome")
         runCatching { context.startActivity(chrome) }.recoverCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            val anyBrowser = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+            anyBrowser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(anyBrowser)
         }
     }
 }
