@@ -52,8 +52,26 @@ class CommandExecutor(
                 youtubeManager.playVideo(resolvedSong)
             }
             is JarvisCommand.SearchYouTube -> youtubeManager.searchYouTube(command.query)
-            is JarvisCommand.PauseMedia -> youtubeManager.pausePlayback()
-            is JarvisCommand.ResumeMedia -> youtubeManager.resumePlayback()
+            is JarvisCommand.PauseMedia -> {
+                // DEV STYLE: "stop the song" now really stops it - JARVIS's own
+                // player AND any external app (YouTube, Spotify) via the media key.
+                val ctx = com.jarvis.assistant.JarvisApp.instance
+                runCatching {
+                    if (com.jarvis.assistant.media.JarvisMusicPlayer.isPlaying) {
+                        com.jarvis.assistant.media.JarvisMusicPlayer.toggle(ctx)
+                    }
+                }
+                youtubeManager.pausePlayback()
+            }
+            is JarvisCommand.ResumeMedia -> {
+                val ctx = com.jarvis.assistant.JarvisApp.instance
+                runCatching {
+                    with(com.jarvis.assistant.media.JarvisMusicPlayer) {
+                        if (!isPlaying && current != null) toggle(ctx)
+                    }
+                }
+                youtubeManager.resumePlayback()
+            }
             is JarvisCommand.NextMedia -> youtubeManager.nextMedia()
             is JarvisCommand.PreviousMedia -> youtubeManager.previousMedia()
             is JarvisCommand.SubscribeChannel -> youtubeManager.subscribeToChannel()
