@@ -346,12 +346,8 @@ class AppPreferences(context: Context) {
         set(value) = prefs.edit().putString(KEY_CUSTOM_THEME_COLOR, value.trim()).apply()
 
     var orbAnimation: String
-        get() {
-            val valid = listOf("holographic_plasma", "cosmic_pulsar", "quantum_core", "cyber_ring", "siri_glow")
-            val stored = prefs.getString(KEY_ORB_ANIMATION, "holographic_plasma") ?: "holographic_plasma"
-            return if (stored in valid) stored else "holographic_plasma"
-        }
-        set(value) = prefs.edit().putString(KEY_ORB_ANIMATION, value).apply()
+        get() = com.jarvis.assistant.ui.home.HomeAppearance.normalize(prefs.getString(KEY_ORB_ANIMATION, "anime_girl"))
+        set(value) = prefs.edit().putString(KEY_ORB_ANIMATION, com.jarvis.assistant.ui.home.HomeAppearance.normalize(value)).apply()
 
     var orbSpeed: Float
         get() = prefs.getFloat(KEY_ORB_SPEED, 1.0f)

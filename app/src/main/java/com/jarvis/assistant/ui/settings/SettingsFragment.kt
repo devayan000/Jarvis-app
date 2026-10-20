@@ -94,7 +94,7 @@ class SettingsFragment : Fragment() {
     private fun loadUserData() {
         val userName = preferences.userName.ifBlank { "Dev Ayan" }
         binding.tvProfileName.text = userName
-        binding.tvProfileSubtitle.text = "JARVIS OPERATOR • PRIMARY USER"
+        binding.tvProfileSubtitle.text = "JARVIS OPERATOR • v${com.jarvis.assistant.BuildConfig.VERSION_NAME}"
         binding.ivPremiumBadge.visibility =
             if (com.jarvis.assistant.backend.LicenseManager.isPremium(requireContext())) View.VISIBLE else View.GONE
 
@@ -195,6 +195,16 @@ class SettingsFragment : Fragment() {
             startActivity(Intent(requireContext(), PermissionActivity::class.java))
         }
 
+        binding.rowHomeAppearance.setOnClickListener {
+            HomeAppearanceDialog.show(requireContext())
+        }
+        binding.rowTerminal.setOnClickListener {
+            startActivity(Intent(requireContext(), com.jarvis.assistant.terminal.TerminalActivity::class.java))
+        }
+        binding.rowDevHub.setOnClickListener {
+            startActivity(Intent(requireContext(), com.jarvis.assistant.developer.DevHubActivity::class.java))
+        }
+
         binding.rowOverlayAvatars.setOnClickListener {
             startActivity(Intent(requireContext(), OverlayAvatarActivity::class.java))
         }
@@ -257,7 +267,7 @@ class SettingsFragment : Fragment() {
             "Share to Jarvis", "Notification Briefing", "Camera Scanner", "Battery Intelligence",
             "Media Library", "Screen Context", "Project Planner", "Prompt Lab", "Personality",
             "Photo Memory", "Browser Agent", "Decision DNA", "Debate Chamber", "Time Machine",
-            "Failure Autopsy", "Google Workspace", "Overlay Avatar"
+            "Failure Autopsy", "Google Workspace", "Overlay Avatar", "Terminal", "Dev Hub", "Home Avatar & Orbs"
         )
         val scroll = android.widget.ScrollView(ctx)
         val list = android.widget.LinearLayout(ctx).apply {
@@ -318,6 +328,9 @@ class SettingsFragment : Fragment() {
             22 -> startActivity(Intent(requireContext(), FailureAutopsyActivity::class.java))
             23 -> startActivity(Intent(requireContext(), com.jarvis.assistant.google.GoogleWorkspaceActivity::class.java))
             24 -> startActivity(Intent(requireContext(), OverlayAvatarActivity::class.java))
+            25 -> startActivity(Intent(requireContext(), com.jarvis.assistant.terminal.TerminalActivity::class.java))
+            26 -> startActivity(Intent(requireContext(), com.jarvis.assistant.developer.DevHubActivity::class.java))
+            27 -> HomeAppearanceDialog.show(requireContext())
         }
     }
 

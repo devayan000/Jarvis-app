@@ -37,6 +37,7 @@ class HomeFragment : Fragment() {
     private val viewModel: MainViewModel get() = (requireActivity() as MainActivity).viewModel
     private val preferences by lazy { JarvisApp.instance.preferences }
 
+    private var loadedAppearance: String? = null
     private var isPageLoaded = false
     private var pendingOrbState: String? = null
     private var pendingThemeKey: String? = null
@@ -203,8 +204,17 @@ class HomeFragment : Fragment() {
                 v.onTouchEvent(event)
             }
 
-            loadUrl("file:///android_asset/avatar.html?embedded=1")
+            refreshHomeAppearance()
         }
+    }
+
+    fun refreshHomeAppearance() {
+        val b = _binding ?: return
+        val appearance = preferences.orbAnimation
+        if (loadedAppearance == appearance) return
+        loadedAppearance = appearance
+        isPageLoaded = false
+        b.orbWebView.loadUrl(HomeAppearance.assetUrl(appearance))
     }
 
     fun setOrbState(state: String) {
@@ -248,10 +258,10 @@ class HomeFragment : Fragment() {
         super.onResume()
         com.jarvis.assistant.util.ThemeManager.applyDynamicBackground(binding.root)
         binding.orbWebView.onResume()
-        binding.orbWebView.resumeTimers()
         renderTaskFallback(com.jarvis.assistant.automation.agent.AgentTaskEngine.taskState.value)
 
-        // Sync theme with settings
+        // Reload a newly selected home avatar or orb before syncing its state.
+        refreshHomeAppearance()
         setOrbTheme(preferences.appTheme, preferences.customThemeColor)
         updateHomeHeaderAndVoiceStatus()
 
@@ -263,7 +273,6 @@ class HomeFragment : Fragment() {
     override fun onPause() {
         super.onPause()
         binding.orbWebView.onPause()
-        binding.orbWebView.pauseTimers()
     }
 
     override fun onHiddenChanged(hidden: Boolean) {
@@ -271,14 +280,13 @@ class HomeFragment : Fragment() {
         if (!hidden && _binding != null) {
             binding.root.visibility = View.VISIBLE
             binding.orbWebView.visibility = View.VISIBLE
+            refreshHomeAppearance()
             binding.orbWebView.onResume()
-            binding.orbWebView.resumeTimers()
             com.jarvis.assistant.util.ThemeManager.applyDynamicBackground(binding.root)
             setOrbTheme(preferences.appTheme, preferences.customThemeColor)
             updateHomeHeaderAndVoiceStatus()
         } else if (hidden && _binding != null) {
             binding.orbWebView.onPause()
-            binding.orbWebView.pauseTimers()
             binding.orbWebView.visibility = View.GONE
             binding.root.visibility = View.GONE
         }

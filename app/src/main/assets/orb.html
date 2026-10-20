@@ -5,6 +5,7 @@
 <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/>
 <title>JARVIS — Liquid Glass Core</title>
 <script src="hud/three.min.js"></script>
+<script src="home-orb-styles.js"></script>
 <style>
   :root {
     --glass-bg: rgba(255, 255, 255, 0.42);
@@ -314,11 +315,12 @@ void main(){
       u_cB: {value: new THREE.Vector3(STATES.idle.cB[0], STATES.idle.cB[1], STATES.idle.cB[2])},
       u_cC: {value: new THREE.Vector3(STATES.idle.cC[0], STATES.idle.cC[1], STATES.idle.cC[2])}
     };
-    var geo = new THREE.SphereGeometry(1.6, 128, 128);
+    var appearance = new URLSearchParams(location.search).get('style') || 'holographic_plasma';
+    var geo = window.createHomeOrbGeometry(THREE, appearance);
     var mat = new THREE.ShaderMaterial({
       vertexShader: document.getElementById('blob-vertex').textContent,
       fragmentShader: document.getElementById('blob-fragment').textContent,
-      uniforms: uniforms, transparent: true
+      uniforms: uniforms, transparent: true, wireframe: appearance === 'quantum_core'
     });
     blob = new THREE.Mesh(geo, mat);
     scene.add(blob);
