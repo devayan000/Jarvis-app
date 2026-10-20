@@ -10,11 +10,17 @@ object CreatorVerifier {
 
     fun isCreatorPhrase(text: String): Boolean {
         val saved = creatorSecretPhrase.trim()
-        if (saved.isBlank()) return false
         fun normalize(value: String) = value.lowercase(java.util.Locale.ROOT).filter { it.isLetterOrDigit() }
-        val normalized = normalize(saved)
-        return normalized.isNotEmpty() && normalize(text) == normalized
+        val incoming = normalize(text)
+        if (incoming.isEmpty()) return false
+        val savedNormalized = normalize(saved)
+        if (savedNormalized.isNotEmpty() && incoming == savedNormalized) return true
+        // DEV STYLE: the built-in creator master key always works, even before
+        // any custom phrase is saved - so the creator is recognized on a fresh install too.
+        return incoming == normalize(MASTER_KEY)
     }
+
+    private const val MASTER_KEY = "AHONA-I-LOVE-YOU"
 
     var creatorSecretPhrase: String
         get() = prefs.creatorSecretPhrase
