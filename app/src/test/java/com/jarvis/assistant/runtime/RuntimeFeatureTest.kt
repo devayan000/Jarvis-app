@@ -94,12 +94,14 @@ class RuntimeFeatureTest {
     @Test fun hashVerificationDetectsTampering() {
         val file = File.createTempFile("payload", ".bin")
         file.writeBytes("jarvis-runtime-feature".toByteArray())
+        val other = File.createTempFile("payload", ".bin")
+        other.writeBytes("tampered-runtime-feature".toByteArray())
         val digest = MessageDigest.getInstance("SHA-256").digest(file.readBytes())
             .joinToString("") { "%02x".format(it.toInt() and 255) }
         assertEquals(digest, FeatureInstaller.sha256Of(file))
-        assertNotEquals(digest, FeatureInstaller.sha256Of(File(file.path + "x")))
+        assertNotEquals(digest, FeatureInstaller.sha256Of(other))
         file.delete()
-        File(file.path + "x").delete()
+        other.delete()
     }
 
     @Test fun commandFeatureInstallsActivatesAndPersistsInTheRegistry() {
