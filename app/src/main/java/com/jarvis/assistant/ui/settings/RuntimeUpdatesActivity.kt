@@ -93,16 +93,6 @@ class RuntimeUpdatesActivity : Activity() {
             textSize = 24f; typeface = Typeface.DEFAULT_BOLD; letterSpacing = 0.12f
             setTextColor(ink); gravity = Gravity.CENTER
         })
-        col.addView(TextView(this).apply {
-            text = "Install feature packs from GitHub Releases - new commands, prompt packs and mini-tools. No APK download for ordinary updates."
-            textSize = 12f; setTextColor(grey); gravity = Gravity.CENTER
-            setPadding(dp(8), dp(10), dp(8), 0)
-        })
-        col.addView(TextView(this).apply {
-            text = "Source: github.com/devayan000/Jarvis-app - latest published release"
-            textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setTextColor(cyan); gravity = Gravity.CENTER
-            setPadding(dp(8), dp(14), dp(8), 0)
-        })
 
         checkButton = TextView(this).apply {
             text = "Check Updates"
