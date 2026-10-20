@@ -48,12 +48,14 @@ object PRootBootstrap {
     /** Runs one command inside the Linux rootfs and returns (ok, output). */
     fun runRaw(inner: String): Pair<Boolean, String> = runCatching {
         val process = ProcessBuilder(launchCommand(inner)).redirectErrorStream(true).start()
+        val tracked = TerminalManager.track(process)
         val output = StringBuilder()
         val reader = Thread { process.inputStream.bufferedReader().forEachLine { output.appendLine(it) } }
         reader.start()
         val exited = process.waitFor(20, java.util.concurrent.TimeUnit.MINUTES)
         if (!exited) process.destroyForcibly()
         reader.join(3000)
+        TerminalManager.untrack(tracked)
         (exited && process.exitValue() == 0) to output.toString().trim()
     }.getOrElse { false to (it.message ?: "unknown error") }
 
@@ -62,10 +64,11 @@ object PRootBootstrap {
     fun isReady(): Boolean {
         val proot = prootBin()
         val sh = File(rootfsDir(), "bin/sh")
-        return proot.exists() && proot.canExecute() && sh.exists()
+        return proot.exists() && proot.canExecute() && (sh.exists() || Files.isSymbolicLink(sh.toPath()))
     }
 
     /** Downloads and extracts everything needed. Safe to call more than once. */
+    @Synchronized
     fun setup(onProgress: (String) -> Unit = {}): Boolean {
         val ctx: Context = JarvisApp.instance.applicationContext
         // 1. Static proot binary
@@ -77,7 +80,7 @@ object PRootBootstrap {
         }
         // 2. Alpine Linux rootfs
         val rootfs = rootfsDir()
-        if (!File(rootfs, "bin/sh").exists()) {
+        if (!File(rootfs, "bin/sh").exists() && !Files.isSymbolicLink(File(rootfs, "bin/sh").toPath())) {
             onProgress("Downloading Alpine Linux rootfs (~30 MB)...")
             val archive = File(ctx.cacheDir, "alpine-minirootfs.tar.gz")
             download(ROOTFS_URL, archive)
@@ -87,7 +90,7 @@ object PRootBootstrap {
         }
         // 3. DNS for package downloads inside the rootfs
         val resolv = File(rootfs, "etc/resolv.conf")
-        if (!resolv.exists()) {
+        if (!resolv.exists() || !resolv.readText().contains("nameserver")) {
             resolv.parentFile?.mkdirs()
             resolv.writeText("nameserver 8.8.8.8\nnameserver 1.1.1.1\n")
         }
@@ -104,14 +107,15 @@ object PRootBootstrap {
             prootBin().absolutePath,
             "-r", rootfs,
             "-0",
-            "-w", workDir,
+            "-w", "/workspace",
+            "-b", cwd + ":/workspace",
             "-b", "/dev",
             "-b", "/proc",
             "-b", "/sys",
             "-b", "/sdcard:/sdcard"
         )
         if (appFiles.isNotBlank()) args += listOf("-b", "$appFiles:/jarvis-files")
-        args += listOf("/bin/sh", "-c", inner)
+        args += listOf("/bin/sh", "-c", "export HOME=/root; export PATH=/root/.jarvis-venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; " + inner)
         return args
     }
 
@@ -122,6 +126,7 @@ object PRootBootstrap {
         conn.instanceFollowRedirects = true
         try {
             conn.connect()
+            check(conn.responseCode in 200..299) { "Runtime download failed: HTTP " + conn.responseCode }
             dest.parentFile?.mkdirs()
             val tmp = File(dest.absolutePath + ".part")
             val total = conn.contentLengthLong
@@ -168,6 +173,7 @@ object PRootBootstrap {
                     val body = ByteArray(size.toInt())
                     readFully(input, body)
                     pendingLongName = String(body, Charsets.UTF_8).trimEnd('\u0000')
+                    skipFully(input, (512L - size % 512L) % 512L)
                     continue
                 }
                 if (pendingLongName != null) {
@@ -197,16 +203,13 @@ object PRootBootstrap {
                 }
                 val consumed = if (size % 512L == 0L) size else size + (512L - size % 512L)
                 if (type == '0' || type == '\u0000') skipFully(input, consumed - size)
-                else if (type != '5') skipFully(input, consumed)
+                else if (type != '5') skipFully(input, if (type == '1' || type == '2') consumed else consumed - size)
             }
         }
     }
 
     private fun applyMode(file: File, mode: Long) {
-        val m = mode.toInt()
-        file.setReadable(true, false)
-        file.setWritable((m and 0x22) != 0, false)
-        if ((m and 0x111) != 0) file.setExecutable(true, false)
+        android.system.Os.chmod(file.absolutePath, mode.toInt() and 0x1ff)
     }
 
     private fun readFully(input: java.io.InputStream, buf: ByteArray): Boolean {

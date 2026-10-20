@@ -185,6 +185,13 @@
         <activity android:name=".developer.GitHubResearchActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".developer.CreatorRepoActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".terminal.TerminalActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ui.devstudio.DevStudioActivity" android:exported="false" />
+        <activity android:name=".ui.devstudio.GitHubConnectActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ui.devstudio.VercelConnectActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ui.devstudio.ProjectStudioActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ui.devstudio.BrowserAutomationActivity" android:exported="false" />
+        <service android:name=".devstudio.ProjectJobService" android:exported="false" android:foregroundServiceType="dataSync" android:stopWithTask="false" />
+        <service android:name=".terminal.TerminalTaskService" android:exported="false" android:foregroundServiceType="dataSync" android:stopWithTask="false" />
         <activity android:name=".security.cyberlab.CyberLabActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".google.GoogleWorkspaceActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" />
 

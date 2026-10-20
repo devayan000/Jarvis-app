@@ -4,6 +4,8 @@ import com.jarvis.assistant.JarvisApp
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -42,6 +44,22 @@ object TerminalManager {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val history = ArrayDeque<TerminalResult>()
     private val lock = Any()
+    private val processes = ConcurrentHashMap<String, Process>()
+    private val active = ConcurrentHashMap.newKeySet<String>()
+    private val stopGeneration = AtomicInteger()
+
+    internal fun track(process: Process): String = newId().also { processes[it] = process }
+    internal fun untrack(id: String) { processes.remove(id) }
+    private fun finishTask(id: String) {
+        active.remove(id)
+        if (active.isEmpty()) JarvisApp.instance.stopService(android.content.Intent(JarvisApp.instance, TerminalTaskService::class.java))
+    }
+    fun stopAll(): Int {
+        stopGeneration.incrementAndGet()
+        val running = processes.values.toList()
+        running.forEach { runCatching { it.destroyForcibly() } }
+        return running.size
+    }
 
     @Volatile
     private var workingDir: String = ""
@@ -63,21 +81,15 @@ object TerminalManager {
     fun currentDir(): String = workingDir.ifBlank { workspaceDir().absolutePath }
 
     /** True when any command in the line needs the Linux rootfs, pipelines and scripts included. */
-    private fun needsLinux(cmd: String): Boolean {
-        val tokens = cmd.replace("\\", " ")
-            .split(Regex("[\\s;|&()<>]+"))
-            .map { it.trim().substringAfterLast('/').lowercase() }
-        return tokens.any { it.isNotBlank() && it in prootCommands }
-    }
+    private fun needsLinux(cmd: String): Boolean = TerminalCommandRules.needsLinux(cmd)
 
     /** Installs python / node / download tools inside Alpine the first time they are asked for. */
     private fun ensureTooling(command: String, log: StringBuilder): Boolean {
-        val wanted = toolPackages.filterKeys { tool ->
-            Regex("(^|[\\s;|&(])" + Regex.escape(tool) + "([\\s;|&)]|$)").containsMatchIn(command)
-        }
+        val tokens = TerminalCommandRules.tokens(command)
+        val wanted = toolPackages.filterKeys { it in tokens }
         if (wanted.isEmpty()) return true
         val missing = wanted.filter { (tool, _) -> !PRootBootstrap.hasTool(tool) }
-        if (missing.isEmpty()) return true
+        if (missing.isEmpty()) return ensurePythonEnvironment(wanted.keys, log)
         val names = missing.keys.joinToString(", ")
         log.appendLine("Setting up " + names + " inside the Linux environment (one time, internet lagbe)...")
         val packages = missing.values.flatten().distinct().joinToString(" ")
@@ -87,7 +99,14 @@ object TerminalManager {
             return false
         }
         log.appendLine("Ready: " + names)
-        return true
+        return ensurePythonEnvironment(wanted.keys, log)
+    }
+
+    private fun ensurePythonEnvironment(tools: Set<String>, log: StringBuilder): Boolean {
+        if (tools.none { it in setOf("python", "python3", "pip", "pip3") }) return true
+        val result = PRootBootstrap.runRaw("test -x /root/.jarvis-venv/bin/python || python3 -m venv /root/.jarvis-venv")
+        if (!result.first) log.appendLine("Python environment setup failed: " + result.second)
+        return result.first
     }
 
     /** Fire-and-forget background execution so the UI and assistant stay responsive. */
@@ -128,8 +147,9 @@ object TerminalManager {
     suspend fun runSuspend(command: String, timeoutMs: Long = 30000): TerminalResult = withContext(Dispatchers.IO) {
         val trimmed = command.trim()
         // cd persists across commands, like a real shell session.
-        if (trimmed.startsWith("cd ") || trimmed == "cd") {
-            val target = trimmed.removePrefix("cd").trim()
+        val cdTarget = TerminalCommandRules.cdTarget(trimmed)
+        if (cdTarget != null) {
+            val target = cdTarget
             val candidate = resolveTarget(target)
             val result = if (candidate.isDirectory) {
                 workingDir = candidate.canonicalPath
@@ -140,8 +160,15 @@ object TerminalManager {
             addToHistory(result)
             return@withContext result
         }
+        val taskId = newId()
+        val generation = stopGeneration.get()
+        var retained = false
+        active.add(taskId)
         try {
-            val (mapped, useProot) = routeCommand(trimmed)
+            TerminalTaskService.start(JarvisApp.instance)
+            val detached = TerminalCommandRules.isDetached(trimmed)
+            val executable = TerminalCommandRules.foregroundCommand(trimmed)
+            val (mapped, useProot) = routeCommand(executable)
             val bootstrapLog = StringBuilder()
             if (useProot && !PRootBootstrap.isReady()) {
                 // First run: download proot + Alpine rootfs once (APK size stays the same).
@@ -161,48 +188,65 @@ object TerminalManager {
                 addToHistory(result)
                 return@withContext result
             }
-            val detached = Regex("&\\s*$").containsMatchIn(trimmed)
+            if (generation != stopGeneration.get()) throw InterruptedException("Command stopped before execution.")
             val effectiveTimeout = if (useProot) maxOf(timeoutMs, 600_000) else timeoutMs
             val pb = if (useProot) {
                 ProcessBuilder(PRootBootstrap.launchCommand(mapped)).redirectErrorStream(true)
             } else {
-                ProcessBuilder("sh", "-c", trimmed).redirectErrorStream(true)
+                ProcessBuilder("/system/bin/sh", "-c", executable).redirectErrorStream(true)
             }
             pb.directory(File(currentDir()))
             if (useProot) {
                 pb.environment()["HOME"] = "/root"
-                pb.environment()["PATH"] = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+                pb.environment()["PATH"] = "/root/.jarvis-venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
             }
             val proc = pb.start()
-            val out = StringBuilder()
+            val processId = track(proc)
+            if (generation != stopGeneration.get()) proc.destroyForcibly()
+            val out = StringBuffer()
             if (bootstrapLog.isNotBlank()) out.appendLine(bootstrapLog.toString().trim())
             if (detached) {
-                // Trailing "&": bots and servers keep running in the background.
-                val logFile = File(workspaceDir(), "background.log")
-                out.appendLine("Ekhon background e cholche.")
+                val logFile = File(workspaceDir(), "background-" + taskId + ".log")
+                out.appendLine("Running in the background. Use Stop to end terminal tasks.")
                 out.appendLine("Live output: " + logFile.absolutePath)
-                val pump = Thread {
-                    runCatching {
-                        logFile.outputStream().bufferedWriter().use { writer ->
+                retained = true
+                Thread {
+                    try {
+                        logFile.bufferedWriter().use { writer ->
                             proc.inputStream.bufferedReader().forEachLine { line ->
-                                writer.write(line)
-                                writer.newLine()
+                                writer.appendLine(line)
                                 writer.flush()
                             }
                         }
+                        val exit = proc.waitFor()
+                        addToHistory(TerminalResult(taskId, command, "Background task exited (" + exit + "). Log: " + logFile.absolutePath, exit))
+                    } catch (e: Exception) {
+                        addToHistory(TerminalResult(taskId, command, "Background task ended: " + (e.message ?: "stopped"), -1))
+                    } finally {
+                        untrack(processId)
+                        finishTask(taskId)
                     }
-                }
-                pump.isDaemon = true
-                pump.start()
-                val running = TerminalResult(newId(), command, out.toString().trim(), 0)
+                }.apply { isDaemon = true; start() }
+                val running = TerminalResult(taskId, command, out.toString().trim(), 0)
                 addToHistory(running)
                 return@withContext running
             }
-            val reader = Thread { proc.inputStream.bufferedReader().forEachLine { out.appendLine(it) } }
+            val reader = Thread {
+                runCatching {
+                    proc.inputStream.bufferedReader().forEachLine { line ->
+                        synchronized(out) {
+                            out.appendLine(line)
+                            if (out.length > 262144) out.delete(0, out.length - 131072)
+                        }
+                    }
+                }
+            }.apply { isDaemon = true }
             reader.start()
             val exited = proc.waitFor(effectiveTimeout, TimeUnit.MILLISECONDS)
             if (!exited) proc.destroyForcibly()
             reader.join(2000)
+            untrack(processId)
+            if (!exited) out.appendLine("Command timed out and was stopped.")
             val result = TerminalResult(
                 newId(), command,
                 out.toString().trim().ifBlank { "(no output)" },
@@ -214,6 +258,8 @@ object TerminalManager {
             val result = TerminalResult(newId(), command, "Error: " + (e.message ?: e.javaClass.simpleName), -1)
             addToHistory(result)
             result
+        } finally {
+            if (!retained) finishTask(taskId)
         }
     }
 

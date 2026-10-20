@@ -19,12 +19,14 @@ import java.util.UUID
  */
 class ProjectJobRunner(context: Context = JarvisApp.instance) {
 
+    private val appContext = context.applicationContext
+
     private val workspace = ProjectWorkspace(context)
     private val store = ProjectStore(context)
     private val prefs = DevStudioPreferences(context)
     private var job: Job? = null
 
-    val isRunning: Boolean get() = job == null || job?.isActive == true
+    val isRunning: Boolean get() = job?.isActive == true
     fun cancel() { job?.cancel() }
 
     fun newJob(prompt: String, plan: ProjectPlan): ProjectJob = ProjectJob(
@@ -76,7 +78,10 @@ class ProjectJobRunner(context: Context = JarvisApp.instance) {
                         filePaths = written.distinct()
                     ))
                 }
-                manifest.filterNot { written.contains(it) }.forEach { failed.add(it) }
+                val savedPaths = workspace.relativeFiles(current.projectName).toSet()
+                val missing = manifest.filterNot { it in savedPaths }
+                check(missing.isEmpty()) { "Project is incomplete. Missing files: " + missing.joinToString(", ") + ". Source files are saved; resume this project to retry." }
+                ensureActive()
 
                 step(current.copy(stage = ProjectStage.VALIDATING, progress = 65, message = "Validating"))
                 note("Validating project")
@@ -97,6 +102,13 @@ class ProjectJobRunner(context: Context = JarvisApp.instance) {
                 note("ZIP: " + zip.name + " (" + zip.length() + " bytes)")
                 val entries = workspace.zipEntryNames(zip)
                 note("ZIP contains " + entries.size + " files")
+                check(entries.isNotEmpty()) { "The project ZIP is empty." }
+                ensureActive()
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    runCatching { ProjectDownloads.save(appContext, zip) }
+                        .onSuccess { location -> note("Saved to " + location) }
+                        .onFailure { error -> note("Automatic Downloads save failed: " + error.message + ". Use Export ZIP; the source ZIP is retained.") }
+                } else note("Use Export ZIP and choose Downloads to save this project.")
 
                 step(current.copy(
                     stage = ProjectStage.COMPLETED,
@@ -122,6 +134,8 @@ class ProjectJobRunner(context: Context = JarvisApp.instance) {
         while (attempt < 2) {
             try {
                 return AiProjectBrain.generateBatch(plan, batch)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 lastError = e.message
                 attempt++

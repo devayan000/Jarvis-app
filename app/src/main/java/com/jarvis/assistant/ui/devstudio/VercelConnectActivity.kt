@@ -30,26 +30,14 @@ class VercelConnectActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnVercelTest).setOnClickListener { test() }
         findViewById<View>(R.id.btnVercelSave).setOnClickListener { save() }
         findViewById<View>(R.id.btnVercelDisconnect).setOnClickListener {
-            preferences.disconnectVercel()
+            runCatching { preferences.disconnectVercel() }
+                .onFailure { status(it.message ?: "Could not delete token."); return@setOnClickListener }
             findViewById<EditText>(R.id.etVercelToken).setText("")
             status("Vercel disconnected. The stored token was deleted.")
         }
     }
 
-    private fun save() {
-        val token = findViewById<EditText>(R.id.etVercelToken).text.toString().trim()
-        if (token.isBlank()) {
-            status("Enter your Vercel access token first.")
-            return
-        }
-        runCatching {
-            preferences.vercelToken = token
-            preferences.vercelProject = findViewById<EditText>(R.id.etVercelProject).text.toString().trim()
-        }.onFailure { status(it.message ?: "Could not save the token.") }.onSuccess {
-            status("Saved in encrypted storage. Testing the connection...")
-            test()
-        }
-    }
+    private fun save() { test() }
 
     private fun test() {
         val token = findViewById<EditText>(R.id.etVercelToken).text.toString().trim()
@@ -57,11 +45,20 @@ class VercelConnectActivity : AppCompatActivity() {
             status("Enter your Vercel access token first.")
             return
         }
+        findViewById<View>(R.id.btnVercelTest).isEnabled = false
+        findViewById<View>(R.id.btnVercelSave).isEnabled = false
         status("Testing Vercel connection...")
         lifecycleScope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching { VercelClient(token).whoami() } }
+            val project = findViewById<EditText>(R.id.etVercelProject).text.toString().trim()
+            val result = withContext(Dispatchers.IO) { runCatching {
+                val account = VercelClient(token).whoami()
+                preferences.vercelToken = token
+                preferences.vercelProject = project
+                account
+            } }
+            findViewById<View>(R.id.btnVercelTest).isEnabled = true
+            findViewById<View>(R.id.btnVercelSave).isEnabled = true
             result.onSuccess { account ->
-                runCatching { preferences.vercelToken = token }
                 status("Connected as " + account + ". Token verified by Vercel.")
             }.onFailure { status(it.message ?: "Vercel test failed.") }
         }

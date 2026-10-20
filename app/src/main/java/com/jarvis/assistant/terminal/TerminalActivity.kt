@@ -44,6 +44,10 @@ class TerminalActivity : AppCompatActivity() {
             addView(input, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(run, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
+        val stop = Button(this).apply {
+            text = "Stop terminal tasks"
+            setOnClickListener { out.append("\nStop requested for " + TerminalManager.stopAll() + " running process(es).\n") }
+        }
         val clear = Button(this).apply { text = "Clear" }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -55,6 +59,7 @@ class TerminalActivity : AppCompatActivity() {
             })
             addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
             addView(bottom)
+            addView(stop, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             addView(clear, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         setContentView(root)
@@ -76,6 +81,6 @@ class TerminalActivity : AppCompatActivity() {
         input.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_DONE) { execute(); true } else false
         }
-        clear.setOnClickListener { out.text = "Jarvis Terminal\n" }
+        clear.setOnClickListener { TerminalManager.clearHistory(); out.text = "Jarvis Terminal\n" }
     }
 }

@@ -127,7 +127,11 @@ class GitHubDevClient(private val token: String) {
         }
 
         val treeBody = JSONObject().put("tree", treeEntries)
-        if (parentSha != null) treeBody.put("base_tree", parentSha)
+        if (parentSha != null) {
+            val parentTree = call("GET", "/repos/" + repoFullName + "/git/commits/" + parentSha)
+                .getJSONObject("tree").getString("sha")
+            treeBody.put("base_tree", parentTree)
+        }
         val tree = call("POST", "/repos/" + repoFullName + "/git/trees", treeBody)
 
         val commitBody = JSONObject().put("message", commitMessage).put("tree", tree.optString("sha"))

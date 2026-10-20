@@ -58,7 +58,7 @@ class ProjectWorkspace(context: Context = JarvisApp.instance) {
         val written = mutableListOf<String>()
         val skipped = mutableListOf<String>()
         files.forEach { file ->
-            val path = file.path.replace('\\', '/').trim().trimStart('/')
+            val path = file.path.replace('\\', '/').trim()
             if (!DevStudioRules.isSafeRelativePath(path) || DevStudioRules.isExcludedPath(path)) {
                 skipped.add(path.ifBlank { "(unnamed)" })
                 return@forEach
