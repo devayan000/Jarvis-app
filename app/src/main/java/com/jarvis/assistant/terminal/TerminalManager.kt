@@ -191,7 +191,7 @@ object TerminalManager {
             if (generation != stopGeneration.get()) throw InterruptedException("Command stopped before execution.")
             val effectiveTimeout = if (useProot) maxOf(timeoutMs, 600_000) else timeoutMs
             val pb = if (useProot) {
-                ProcessBuilder(PRootBootstrap.launchCommand(mapped)).redirectErrorStream(true)
+                PRootBootstrap.processBuilder(mapped)
             } else {
                 ProcessBuilder("/system/bin/sh", "-c", executable).redirectErrorStream(true)
             }

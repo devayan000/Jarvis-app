@@ -42,12 +42,12 @@ object PRootBootstrap {
             "bin/" + tool, "usr/bin/" + tool, "sbin/" + tool, "usr/sbin/" + tool,
             "bin/" + tool + "3", "usr/bin/" + tool + "3"
         )
-        return names.any { File(rootfsDir(), it).exists() }
+        return names.any { val file = File(rootfsDir(), it); file.exists() || Files.isSymbolicLink(file.toPath()) }
     }
 
     /** Runs one command inside the Linux rootfs and returns (ok, output). */
     fun runRaw(inner: String): Pair<Boolean, String> = runCatching {
-        val process = ProcessBuilder(launchCommand(inner)).redirectErrorStream(true).start()
+        val process = processBuilder(inner).start()
         val tracked = TerminalManager.track(process)
         val output = StringBuilder()
         val reader = Thread { process.inputStream.bufferedReader().forEachLine { output.appendLine(it) } }
@@ -64,20 +64,21 @@ object PRootBootstrap {
     fun isReady(): Boolean {
         val proot = prootBin()
         val sh = File(rootfsDir(), "bin/sh")
-        return proot.exists() && proot.canExecute() && (sh.exists() || Files.isSymbolicLink(sh.toPath()))
+        return proot.exists() && proot.canExecute() && (sh.exists() || Files.isSymbolicLink(sh.toPath())) && File(rootfsDir(), "bin/busybox").canExecute()
     }
 
     /** Downloads and extracts everything needed. Safe to call more than once. */
     @Synchronized
     fun setup(onProgress: (String) -> Unit = {}): Boolean {
         val ctx: Context = JarvisApp.instance.applicationContext
+        check(android.os.Build.SUPPORTED_ABIS.contains("arm64-v8a")) { "The built-in Linux runtime needs a 64-bit ARM Android device." }
         // 1. Static proot binary
         val proot = prootBin()
         if (!proot.exists() || proot.length() < 100_000L) {
             onProgress("Downloading proot (~1.5 MB)...")
             download(PROOT_URL, proot)
-            proot.setExecutable(true, false)
         }
+        proot.setExecutable(true, false)
         // 2. Alpine Linux rootfs
         val rootfs = rootfsDir()
         if (!File(rootfs, "bin/sh").exists() && !Files.isSymbolicLink(File(rootfs, "bin/sh").toPath())) {
@@ -97,6 +98,15 @@ object PRootBootstrap {
         return isReady()
     }
 
+    fun processBuilder(inner: String): ProcessBuilder {
+        val temp = File(baseDir(), "tmp").apply { mkdirs() }
+        return ProcessBuilder(launchCommand(inner)).redirectErrorStream(true).apply {
+            environment()["PROOT_TMP_DIR"] = temp.absolutePath
+            environment()["TMPDIR"] = temp.absolutePath
+            environment()["PROOT_NO_SECCOMP"] = "1"
+        }
+    }
+
     /** Full proot launcher: runs [inner] inside the Linux rootfs. */
     fun launchCommand(inner: String): List<String> {
         val rootfs = rootfsDir().absolutePath
@@ -105,6 +115,7 @@ object PRootBootstrap {
         val appFiles = baseDir().parentFile?.absolutePath ?: ""
         val args = mutableListOf(
             prootBin().absolutePath,
+            "--kill-on-exit",
             "-r", rootfs,
             "-0",
             "-w", "/workspace",
@@ -114,7 +125,10 @@ object PRootBootstrap {
             "-b", "/sys",
             "-b", "/sdcard:/sdcard"
         )
-        if (appFiles.isNotBlank()) args += listOf("-b", "$appFiles:/jarvis-files")
+        if (appFiles.isNotBlank()) {
+            File(rootfs, appFiles.removePrefix("/")).mkdirs()
+            args += listOf("-b", appFiles + ":/jarvis-files", "-b", appFiles + ":" + appFiles)
+        }
         args += listOf("/bin/sh", "-c", "export HOME=/root; export PATH=/root/.jarvis-venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; " + inner)
         return args
     }
@@ -146,6 +160,19 @@ object PRootBootstrap {
                 tmp.delete()
                 throw IllegalStateException("Download incomplete ($done/$total bytes)")
             }
+            val expected = when (url) {
+                PROOT_URL -> "45e81182f839a1752d8c8408e7d4569a58ae51d4331326d7f662a105f859ce79"
+                ROOTFS_URL -> "7ef5eef3a5b1d198dfb1610cde1ef5b0755ff5d838fb1e5e1b9f42b59214820f"
+                else -> throw IllegalStateException("Unknown Linux runtime download.")
+            }
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            tmp.inputStream().use { stream ->
+                val buffer = ByteArray(65536)
+                var n = stream.read(buffer)
+                while (n != -1) { digest.update(buffer, 0, n); n = stream.read(buffer) }
+            }
+            val actual = digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
+            if (actual != expected) { tmp.delete(); throw IllegalStateException("Linux runtime verification failed. Download it again.") }
             if (!tmp.renameTo(dest)) {
                 dest.delete()
                 if (!tmp.renameTo(dest)) throw IllegalStateException("Could not save download")
