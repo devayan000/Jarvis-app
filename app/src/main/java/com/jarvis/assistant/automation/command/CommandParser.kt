@@ -200,9 +200,9 @@ object CommandParser {
         val pauseMediaPhrases = setOf(
             "pause", "pause music", "pause video", "pause playback", "pause the music", "pause the video",
             "stop playing", "stop the music", "stop music", "stop the song", "stop the video", "stop the playback",
-            "music band koro", "music band kardo", "music band kor", "music bondho koro", "music off", "music off koro",
-            "gaan band koro", "gaan band kardo", "gaan bondho koro", "gaan tham jao", "gaan bondho",
-            "song band koro", "song band kardo", "song off", "song off koro",
+            "music band koro", "music band karo", "music band kardo", "music band kor", "music bondho koro", "music off", "music off koro",
+            "gaan band koro", "gaan band karo", "gaan band kardo", "gaan bondho koro", "gaan tham jao", "gaan bondho",
+            "song band koro", "song band karo", "song band kardo", "song off", "song off koro",
             "bajna band koro", "bajna bondho koro", "music tham jao",
             "বাজনা বন্ধ করো", "গান বন্ধ করো", "মিউজিক বন্ধ করো", "এই গান বন্ধ করো"
         )
