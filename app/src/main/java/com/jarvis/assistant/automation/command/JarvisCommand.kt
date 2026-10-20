@@ -53,4 +53,8 @@ sealed class JarvisCommand {
 
     // DEV STYLE: AI Background Remover (English, Bangla, Hindi)
     object RemoveBackground : JarvisCommand()
+
+    // DEV STYLE: Macro Center - MacroDroid-style automations built by the macro brain
+    data class CreateMacro(val prompt: String) : JarvisCommand()
+    object ListMacros : JarvisCommand()
 }
