@@ -153,6 +153,16 @@ class CommandExecutor(
                 com.jarvis.assistant.background.JarvisConversationService.setMicMuted(false)
                 "Microphone on. I am listening again."
             }
+            // DEV STYLE: Macro Center - MacroDroid-style automations from a sentence
+            is JarvisCommand.CreateMacro -> com.jarvis.assistant.macro.MacroBrain.createFromPrompt(command.prompt)
+            is JarvisCommand.ListMacros -> {
+                val appCtx = com.jarvis.assistant.JarvisApp.instance
+                appCtx.startActivity(
+                    Intent(appCtx, com.jarvis.assistant.macro.MacroListActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+                "Macro Center khulchi, Sir - apnar automation gulo ekhane."
+            }
             is JarvisCommand.ToggleOnGuard -> toggleOnGuard(command.enable)
         }
     }
