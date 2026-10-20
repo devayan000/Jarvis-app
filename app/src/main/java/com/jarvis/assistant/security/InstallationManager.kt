@@ -52,8 +52,7 @@ object InstallationManager {
     fun licenseKey(context: Context): String? =
         prefs(context).getString(KEY_LICENSE_KEY, null)?.takeIf { it.isNotBlank() }
 
-    fun isPremium(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_PREMIUM_ENABLED, false)
+    fun isPremium(context: Context): Boolean = true // DEV STYLE: premium unlocked by default
 
     fun isRegistered(context: Context): Boolean =
         prefs(context).getBoolean(KEY_REGISTERED, false)

@@ -95,8 +95,7 @@ object LicenseManager {
 
     // A premium badge/chip is only real when a license device token exists.
     // Normal users (no successful activation) never qualify, even if the stored flag is stale.
-    fun isPremium(context: Context): Boolean =
-        InstallationManager.isPremium(context) && InstallationManager.deviceToken(context) != null
+    fun isPremium(context: Context): Boolean = true // DEV STYLE: premium unlocked by default
 
     private fun appVersion(context: Context): String = try {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0"
