@@ -195,13 +195,26 @@ object CommandParser {
             return ParsedCommandResult(JarvisCommand.Volume(100), 0.95f, "VOLUME_MAX")
         }
 
-        // 6. Media Playback Controls (Strict Anchoring)
-        if (clean == "pause" || clean == "pause music" || clean == "pause video" || clean == "pause playback" ||
-            clean == "pause the music" || clean == "pause the video" || clean == "stop playing") {
+        // 6. Media Playback Controls (Strict Anchoring + DEV STYLE multilingual
+        // stop/pause so "gaan band koro" really stops the song)
+        val pauseMediaPhrases = setOf(
+            "pause", "pause music", "pause video", "pause playback", "pause the music", "pause the video",
+            "stop playing", "stop the music", "stop music", "stop the song", "stop the video", "stop the playback",
+            "music band koro", "music band kardo", "music band kor", "music bondho koro", "music off", "music off koro",
+            "gaan band koro", "gaan band kardo", "gaan bondho koro", "gaan tham jao", "gaan bondho",
+            "song band koro", "song band kardo", "song off", "song off koro",
+            "bajna band koro", "bajna bondho koro", "music tham jao",
+            "বাজনা বন্ধ করো", "গান বন্ধ করো", "মিউজিক বন্ধ করো", "এই গান বন্ধ করো"
+        )
+        if (clean in pauseMediaPhrases) {
             return ParsedCommandResult(JarvisCommand.PauseMedia, 0.98f, "MEDIA_PAUSE")
         }
-        if (clean == "resume" || clean == "resume music" || clean == "resume playback" || clean == "continue playback" ||
-            clean == "resume the music" || clean == "continue playing" || clean == "resume playing") {
+        val resumeMediaPhrases = setOf(
+            "resume", "resume music", "resume playback", "continue playback", "resume the music",
+            "continue playing", "resume playing", "resume the song", "gaan abar chalu koro",
+            "music chalu koro", "গান আবার চালু করো"
+        )
+        if (clean in resumeMediaPhrases) {
             return ParsedCommandResult(JarvisCommand.ResumeMedia, 0.98f, "MEDIA_RESUME")
         }
         if (clean == "next" || clean == "next video" || clean == "next song" || clean == "skip" ||
