@@ -64,6 +64,15 @@ object CommandParser {
 
         val prefix = "^(?:please\\s+|can you\\s+|could you\\s+|just\\s+)?"
 
+        // DEV STYLE: Macro Center - natural-language automations. The user asks,
+        // the macro brain builds it ("whatsapp e message asle reply diye de").
+        if (com.jarvis.assistant.macro.MacroBrain.isListRequest(clean)) {
+            return ParsedCommandResult(JarvisCommand.ListMacros, 0.97f, "MACRO_LIST")
+        }
+        com.jarvis.assistant.macro.MacroBrain.extractCreationPrompt(clean)?.let {
+            return ParsedCommandResult(JarvisCommand.CreateMacro(it), 0.96f, "MACRO_CREATE")
+        }
+
         // 3. Flashlight / Torch Commands (Strict Anchoring & Natural Variations across Indian languages)
         val flashWords = "(?:flash\\s*light|flash\\s*lite|flashlight|flash|torch|light|batti)"
         if (clean.matches(Regex("$prefix(?:turn\\s+on|open|enable|switch\\s+on)\\s+(?:the\\s+)?$flashWords$")) ||
