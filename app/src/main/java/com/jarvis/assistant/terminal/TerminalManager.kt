@@ -173,21 +173,10 @@ object TerminalManager {
             if (useProot) {
                 pb.environment()["HOME"] = "/root"
                 pb.environment()["PATH"] = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-                // DEV STYLE: git push reuses the encrypted Developer Studio GitHub
-                // token - no password prompts inside the terminal.
-                if (mapped.startsWith("git ")) {
-                    val token = runCatching {
-                        com.jarvis.assistant.data.preferences.GithubPreferences(
-                            com.jarvis.assistant.JarvisApp.instance
-                        ).token
-                    }.getOrDefault("")
-                    if (token.isNotBlank()) {
-                        PRootBootstrap.ensureGitAskpass(token)?.let { askpass ->
-                            pb.environment()["GIT_ASKPASS"] = askpass
-                            pb.environment()["GIT_TERMINAL_PROMPT"] = "0"
-                        }
-                    }
-                }
+                // DEV STYLE: no stored GitHub token is ever injected into the
+                // terminal. git push uses the device owner's own credentials only -
+                // a shared saved token would let anyone push to the token owner's
+                // GitHub account.
             }
             val proc = pb.start()
             val out = StringBuilder()
