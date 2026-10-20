@@ -19,8 +19,42 @@ import java.util.zip.GZIPInputStream
  */
 object PRootBootstrap {
 
-    private const val PROOT_URL = "https://github.com/ysdragon/proot-static/releases/download/v5.4.0/proot-aarch64-static"
-    private const val ROOTFS_URL = "https://dl-cdn.alpinelinux.org/alpine/v3.19/releases/aarch64/alpine-minirootfs-3.19.1-aarch64.tar.gz"
+    // DEV STYLE: the REAL failure cause is surfaced now. A 32-bit-only device
+    // cannot run the static proot build, and that used to be reported as a fake
+    // "internet problem" even when the phone's network was perfectly fine.
+    @Volatile
+    var lastSetupError: String? = null
+        private set
+
+    private fun deviceArch(): String {
+        val abis = android.os.Build.SUPPORTED_ABIS ?: emptyArray()
+        return when {
+            abis.any { it == "arm64-v8a" } -> "aarch64"
+            abis.any { it == "x86_64" } -> "x86_64"
+            else -> "unsupported"
+        }
+    }
+
+    private fun prootUrl(): String = when (deviceArch()) {
+        "aarch64" -> "https://github.com/ysdragon/proot-static/releases/download/v5.4.0/proot-aarch64-static"
+        "x86_64" -> "https://github.com/ysdragon/proot-static/releases/download/v5.4.0/proot-x86_64-static"
+        else -> throw IllegalStateException(
+            "this device has a 32-bit CPU, so JARVIS's Linux tools (git, python, node) cannot run on it - " +
+                "everything else in JARVIS keeps working"
+        )
+    }
+
+    private fun rootfsUrl(): String {
+        val name = when (deviceArch()) {
+            "aarch64" -> "aarch64/alpine-minirootfs-3.19.1-aarch64.tar.gz"
+            "x86_64" -> "x86_64/alpine-minirootfs-3.19.1-x86_64.tar.gz"
+            else -> throw IllegalStateException(
+                "this device has a 32-bit CPU, so JARVIS's Linux tools (git, python, node) cannot run on it - " +
+                    "everything else in JARVIS keeps working"
+            )
+        }
+        return "https://dl-cdn.alpinelinux.org/alpine/v3.19/releases/" + name
+    }
 
     @Volatile
     private var cachedBase: File? = null
@@ -57,6 +91,23 @@ object PRootBootstrap {
         (exited && process.exitValue() == 0) to output.toString().trim()
     }.getOrElse { false to (it.message ?: "unknown error") }
 
+    /**
+     * DEV STYLE: git push inside the terminal reuses the GitHub token already
+     * stored (encrypted) by the Developer Studio, so no credentials are ever
+     * typed on a phone keyboard. Returns the in-rootfs askpass script path.
+     */
+    fun ensureGitAskpass(token: String): String? = runCatching {
+        val rootfs = rootfsDir()
+        val tokenFile = File(rootfs, "root/.jarvis-git-token")
+        tokenFile.parentFile?.mkdirs()
+        tokenFile.writeText(token.trim() + "\n")
+        val script = File(rootfs, "root/jarvis-git-askpass.sh")
+        script.writeText("#!/bin/sh\ncat /root/.jarvis-git-token\n")
+        script.setExecutable(true, false)
+        script.setReadable(true, false)
+        "/root/jarvis-git-askpass.sh"
+    }.getOrNull()
+
     private fun rootfsDir(): File = File(baseDir(), "rootfs")
 
     fun isReady(): Boolean {
@@ -67,12 +118,24 @@ object PRootBootstrap {
 
     /** Downloads and extracts everything needed. Safe to call more than once. */
     fun setup(onProgress: (String) -> Unit = {}): Boolean {
+        lastSetupError = null
+        val ok = runCatching { setupInternal(onProgress) }.getOrElse {
+            lastSetupError = it.message ?: it.javaClass.simpleName
+            false
+        }
+        if (!ok && lastSetupError.isNullOrBlank()) {
+            lastSetupError = "the Linux environment could not be installed on this device"
+        }
+        return ok
+    }
+
+    private fun setupInternal(onProgress: (String) -> Unit): Boolean {
         val ctx: Context = JarvisApp.instance.applicationContext
         // 1. Static proot binary
         val proot = prootBin()
         if (!proot.exists() || proot.length() < 100_000L) {
             onProgress("Downloading proot (~1.5 MB)...")
-            download(PROOT_URL, proot)
+            download(prootUrl(), proot)
             proot.setExecutable(true, false)
         }
         // 2. Alpine Linux rootfs
@@ -80,18 +143,22 @@ object PRootBootstrap {
         if (!File(rootfs, "bin/sh").exists()) {
             onProgress("Downloading Alpine Linux rootfs (~30 MB)...")
             val archive = File(ctx.cacheDir, "alpine-minirootfs.tar.gz")
-            download(ROOTFS_URL, archive)
+            download(rootfsUrl(), archive)
             onProgress("Extracting rootfs...")
             extractTarGz(archive, rootfs)
             archive.delete()
         }
-        // 3. DNS for package downloads inside the rootfs
+        // 3. DNS for package downloads inside the rootfs. Always refreshed: a
+        // stale resolv.conf shipped in the image makes apk/pip fail with a fake
+        // "no network" error even when the phone's internet is fine.
         val resolv = File(rootfs, "etc/resolv.conf")
-        if (!resolv.exists()) {
-            resolv.parentFile?.mkdirs()
-            resolv.writeText("nameserver 8.8.8.8\nnameserver 1.1.1.1\n")
+        resolv.parentFile?.mkdirs()
+        resolv.writeText("nameserver 8.8.8.8\nnameserver 1.1.1.1\n")
+        if (!isReady()) {
+            lastSetupError = "the Linux environment did not finish installing on this device"
+            return false
         }
-        return isReady()
+        return true
     }
 
     /** Full proot launcher: runs [inner] inside the Linux rootfs. */
