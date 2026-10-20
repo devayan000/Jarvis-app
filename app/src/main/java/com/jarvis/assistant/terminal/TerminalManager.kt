@@ -9,7 +9,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Termux-style shell runner. Executes commands in the background and keeps an output history. */
+/**
+ * Termux-style shell runner. Executes commands in the background and keeps an output history.
+ * DEV STYLE: python/node/pip auto-install inside the Linux environment on first use,
+ * the running command can be stopped instantly with stopCurrent(), and commands keep
+ * running no matter which screen the user is on.
+ */
 object TerminalManager {
 
     data class TerminalResult(val id: String, val command: String, val output: String, val exitCode: Int)
@@ -20,14 +25,38 @@ object TerminalManager {
         "node", "nodejs", "npm", "npx", "gcc", "g++", "bash", "wget", "curl", "crontab"
     )
 
+    // Alpine package(s) each proot command needs (installed on first use).
+    private val prootPackages = mapOf(
+        "python" to listOf("python3"), "python3" to listOf("python3"),
+        "pip" to listOf("py3-pip"), "pip3" to listOf("py3-pip"),
+        "node" to listOf("nodejs"), "nodejs" to listOf("nodejs"),
+        "npm" to listOf("nodejs", "npm"), "npx" to listOf("nodejs", "npm"),
+        "bash" to listOf("bash"), "gcc" to listOf("gcc"), "g++" to listOf("g++"),
+        "curl" to listOf("curl")
+    )
+
+    // Alpine names differ: python -> python3, pip -> pip3.
+    private val commandAlias = mapOf("python" to "python3", "pip" to "pip3")
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val history = ArrayDeque<TerminalResult>()
     private val lock = Any()
+    private val installedPackages = java.util.Collections.synchronizedSet(HashSet<String>())
 
     @Volatile
     private var workingDir: String = ""
 
+    @Volatile
+    private var currentProcess: Process? = null
+
     fun currentDir(): String = workingDir.ifBlank { System.getProperty("user.dir") ?: "/" }
+
+    /** Instantly kills the currently running background command ("stop"). */
+    fun stopCurrent() {
+        runCatching { currentProcess?.destroyForcibly() }
+    }
+
+    fun isRunning(): Boolean = runCatching { currentProcess?.isAlive == true }.getOrDefault(false)
 
     /** Fire-and-forget background execution so the UI and assistant stay responsive. */
     fun run(command: String, timeoutMs: Long = 30000, onDone: (TerminalResult) -> Unit = {}) {
@@ -58,7 +87,10 @@ object TerminalManager {
                 val adjusted = if (rest.firstOrNull()?.lowercase() == "install") listOf("add") + rest.drop(1) else rest
                 "apk " + adjusted.joinToString(" ")
             }
-            else -> cmd
+            else -> {
+                val alias = commandAlias[first]
+                if (alias != null) (listOf(alias) + parts.drop(1)).joinToString(" ") else cmd
+            }
         }
         return mapped to true
     }
@@ -85,9 +117,10 @@ object TerminalManager {
         }
         try {
             val (mapped, useProot) = routeCommand(trimmed)
-            val bootstrapLog = StringBuilder()
+            val out = StringBuilder()
             if (useProot && !PRootBootstrap.isReady()) {
                 // First run: download proot + Alpine rootfs once (APK size stays the same).
+                val bootstrapLog = StringBuilder()
                 val ready = runCatching { PRootBootstrap.setup { bootstrapLog.appendLine(it) } }.getOrDefault(false)
                 if (!ready) {
                     val result = TerminalResult(
@@ -97,6 +130,26 @@ object TerminalManager {
                     )
                     addToHistory(result)
                     return@withContext result
+                }
+                if (bootstrapLog.isNotBlank()) out.appendLine(bootstrapLog.toString().trim())
+            }
+            if (useProot) {
+                // DEV STYLE: the mini rootfs has no python/node — install once on first use.
+                val first = mapped.split(Regex("\\s+")).firstOrNull()?.lowercase() ?: ""
+                val needed = prootPackages[first].orEmpty().filter { it !in installedPackages }
+                if (needed.isNotEmpty()) {
+                    out.appendLine("(Installing " + needed.joinToString(", ") + " inside the Linux environment — first run only, this can take a minute.)")
+                    val ok = runCatching { PRootBootstrap.ensurePackages(needed) }.getOrDefault(false)
+                    if (ok) installedPackages.addAll(needed)
+                    else {
+                        val fail = TerminalResult(
+                            newId(), command,
+                            (out.toString().trim() + "\nPackage install failed — check the internet connection and retry.").trim(),
+                            -1
+                        )
+                        addToHistory(fail)
+                        return@withContext fail
+                    }
                 }
             }
             val effectiveTimeout = if (useProot) maxOf(timeoutMs, 600_000) else timeoutMs
@@ -111,13 +164,13 @@ object TerminalManager {
                 pb.environment()["PATH"] = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
             }
             val proc = pb.start()
-            val out = StringBuilder()
-            if (bootstrapLog.isNotBlank()) out.appendLine(bootstrapLog.toString().trim())
+            currentProcess = proc
             val reader = Thread { proc.inputStream.bufferedReader().forEachLine { out.appendLine(it) } }
             reader.start()
             val exited = proc.waitFor(effectiveTimeout, TimeUnit.MILLISECONDS)
             if (!exited) proc.destroyForcibly()
             reader.join(2000)
+            currentProcess = null
             val result = TerminalResult(
                 newId(), command,
                 out.toString().trim().ifBlank { "(no output)" },
@@ -126,6 +179,7 @@ object TerminalManager {
             addToHistory(result)
             result
         } catch (e: Exception) {
+            currentProcess = null
             val result = TerminalResult(newId(), command, "Error: " + (e.message ?: e.javaClass.simpleName), -1)
             addToHistory(result)
             result

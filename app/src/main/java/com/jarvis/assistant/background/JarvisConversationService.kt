@@ -831,16 +831,18 @@ class JarvisConversationService : Service() {
         return withContext(Dispatchers.IO) {
             val memoryContext = app.memoryManager.getSystemPromptContext()
             val favSong = app.memoryManager.resolveSongQuery("my favorite song")
-            com.jarvis.assistant.util.PromptGenerator.generateSystemPrompt(
-                personality = preferences.personality,
-                userName = preferences.userName,
-                memoryContext = memoryContext,
-                favoriteSong = favSong,
-                userBirthday = preferences.userBirthday,
-                userLocation = preferences.userLocation,
-                isTorchOn = app.phoneControlManager.isTorchOn,
-                language = preferences.language,
-                isSilentExecutionMode = preferences.isSilentExecutionMode
+            com.jarvis.assistant.util.CodingAgentPrompt.enhance(
+                com.jarvis.assistant.util.PromptGenerator.generateSystemPrompt(
+                    personality = preferences.personality,
+                    userName = preferences.userName,
+                    memoryContext = memoryContext,
+                    favoriteSong = favSong,
+                    userBirthday = preferences.userBirthday,
+                    userLocation = preferences.userLocation,
+                    isTorchOn = app.phoneControlManager.isTorchOn,
+                    language = preferences.language,
+                    isSilentExecutionMode = preferences.isSilentExecutionMode
+                )
             )
         }
     }
@@ -1123,6 +1125,8 @@ class JarvisConversationService : Service() {
                             if (isStopCommand(userText)) {
                                 Log.i("JarvisService", "Detected explicit stop/cancel in user speech: '$userText'. Aborting all tasks.")
                                 cancelAllActiveTools()
+                                runCatching { tts?.stop() }
+                                runCatching { audioPlayer?.flush() }
                             }
                             if (isExplicitStandbyCommand(userText)) {
                                 Log.i("JarvisService", "Detected explicit background / standby command in user speech: '$userText'")

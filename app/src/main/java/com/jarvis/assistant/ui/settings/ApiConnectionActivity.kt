@@ -137,7 +137,8 @@ class ApiConnectionActivity : AppCompatActivity() {
             (40 * resources.displayMetrics.density).toInt()
         ).apply { topMargin = (12 * resources.displayMetrics.density).toInt() }
         researchBtn.setOnClickListener {
-            startActivity(android.content.Intent(this, com.jarvis.assistant.developer.GitHubResearchActivity::class.java))
+            runCatching { startActivity(android.content.Intent(this, com.jarvis.assistant.developer.GitHubResearchActivity::class.java)) }
+                .onFailure { Toast.makeText(this, "Developer Agent not available: " + (it.message ?: "unknown"), Toast.LENGTH_LONG).show() }
         }
         (binding.btnImgbbKey.parent as? android.view.ViewGroup)?.addView(researchBtn)
 
@@ -150,9 +151,24 @@ class ApiConnectionActivity : AppCompatActivity() {
             (40 * resources.displayMetrics.density).toInt()
         ).apply { topMargin = (12 * resources.displayMetrics.density).toInt() }
         terminalBtn.setOnClickListener {
-            startActivity(android.content.Intent(this, com.jarvis.assistant.terminal.TerminalActivity::class.java))
+            runCatching { startActivity(android.content.Intent(this, com.jarvis.assistant.terminal.TerminalActivity::class.java)) }
+                .onFailure { Toast.makeText(this, "Terminal not available: " + (it.message ?: "unknown"), Toast.LENGTH_LONG).show() }
         }
         (binding.btnImgbbKey.parent as? android.view.ViewGroup)?.addView(terminalBtn)
+
+        // DEV STYLE - Dev Hub: GitHub / Vercel tokens + code download (crash-proof launcher)
+        val devHubBtn = com.google.android.material.button.MaterialButton(this)
+        devHubBtn.text = "Dev Hub (GitHub / Vercel / Code Download)"
+        devHubBtn.isAllCaps = false
+        devHubBtn.layoutParams = android.widget.LinearLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+            (40 * resources.displayMetrics.density).toInt()
+        ).apply { topMargin = (12 * resources.displayMetrics.density).toInt() }
+        devHubBtn.setOnClickListener {
+            runCatching { startActivity(android.content.Intent(this, com.jarvis.assistant.developer.DevHubActivity::class.java)) }
+                .onFailure { Toast.makeText(this, "Dev Hub not available: " + (it.message ?: "unknown"), Toast.LENGTH_LONG).show() }
+        }
+        (binding.btnImgbbKey.parent as? android.view.ViewGroup)?.addView(devHubBtn)
     }
 
     private fun updateImgbbStatus() {

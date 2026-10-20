@@ -12,9 +12,20 @@ import com.jarvis.assistant.JarvisApp
 
 /** Requests Android authentication. Never stores a PIN or bypasses a secure lock. */
 object UnlockManager {
-    fun isUnlockCommand(text: String): Boolean = text.lowercase(java.util.Locale.ROOT)
-        .trim().trimEnd('?', '!', '.') in setOf("unlock phone", "unlock my phone", "unlock the phone",
-            "phone unlock koro", "phone unlock karo", "amar phone unlock koro", "ফোন আনলক করো", "আমার ফোন আনলক করো")
+    fun isUnlockCommand(text: String): Boolean {
+        val clean = text.lowercase(java.util.Locale.ROOT)
+            .trim().trimEnd('?', '!', '.', '\u0964')
+        return clean in setOf(
+            "unlock phone", "unlock my phone", "unlock the phone", "unlock",
+            "unlock the screen", "unlock screen",
+            "phone unlock koro", "phone unlock karo", "amar phone unlock koro",
+            "unlock koro", "unlock karo", "phone kholo", "phone khulo",
+            "phone open koro", "phone open karo",
+            "\u09ab\u09cb\u09a8 \u0986\u09a8\u09b2\u0995 \u0995\u09b0\u09cb", "\u0986\u09ae\u09be\u09b0 \u09ab\u09cb\u09a8 \u0986\u09a8\u09b2\u0995 \u0995\u09b0\u09cb", "\u0986\u09a8\u09b2\u0995 \u0995\u09b0\u09cb",
+            "\u09ab\u09cb\u09a8 \u0996\u09cb\u09b2\u09cb", "\u09ab\u09cb\u09a8 \u0996\u09c1\u09b2\u09cb",
+            "\u092b\u093c\u094b\u0928 \u0905\u0928\u0932\u0949\u0915 \u0915\u0930\u094b"
+        )
+    }
 
     fun requestUnlock(context: Context): String {
         JarvisApp.instance.preferences.clearLegacyUnlockCredential()

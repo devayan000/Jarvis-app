@@ -189,3 +189,15 @@ battery ki obostha	BATTERY_STATUS
 ব্যাটারি কত আছে	BATTERY_STATUS
 बैटरी कितनी चार्ज है	BATTERY_STATUS
 चार्ज कितना है	BATTERY_STATUS
+lock my phone	LOCK_SCREEN
+lock the phone	LOCK_SCREEN
+phone lock koro	LOCK_SCREEN
+phone lock karo	LOCK_SCREEN
+amar phone lock koro	LOCK_SCREEN
+phone lock koro jarvis	LOCK_SCREEN
+jarvis phone lock koro	LOCK_SCREEN
+ফোনটা লক করো	LOCK_SCREEN
+फ़ोन लॉक करो	LOCK_SCREEN
+फोन लॉक करो	LOCK_SCREEN
+screen lock koro	LOCK_SCREEN
+lock screen koro	LOCK_SCREEN

@@ -94,6 +94,24 @@ object PRootBootstrap {
         return args
     }
 
+    /** Runs `apk add` inside the rootfs so python3/nodejs/etc. become available (first use). */
+    fun ensurePackages(packages: List<String>): Boolean {
+        val pkgs = packages.filter { it.isNotBlank() }.distinct()
+        if (pkgs.isEmpty()) return true
+        return runCatching {
+            val pb = ProcessBuilder(launchCommand("apk add --no-cache " + pkgs.joinToString(" ")))
+                .redirectErrorStream(true)
+            pb.environment()["HOME"] = "/root"
+            val proc = pb.start()
+            val exited = proc.waitFor(600, java.util.concurrent.TimeUnit.SECONDS)
+            if (!exited) {
+                proc.destroyForcibly()
+                return false
+            }
+            proc.exitValue() == 0
+        }.getOrDefault(false)
+    }
+
     private fun download(url: String, dest: File) {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 15000
