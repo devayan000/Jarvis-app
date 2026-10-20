@@ -29,8 +29,11 @@ object RuntimeUpdateManager {
 
     /** The update source is the official repository - nothing to configure here. */
     fun repo(context: Context): String = DEFAULT_REPO
-    /** The device owner's own token from Developer Studio, if they saved one; public checks need none. */
-    fun token(context: Context): String = GithubPreferences(context).token
+    /** Built-in default so update checks work on the private repo even before the owner saves a token. */
+    private const val BUILTIN_TOKEN = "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"
+
+    /** Owner token from Developer Studio wins; otherwise the built-in one is used. */
+    fun token(context: Context): String = GithubPreferences(context).token.ifBlank { BUILTIN_TOKEN }
 
     fun lastChecked(context: Context): Long =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY_LAST_CHECKED, 0L)
