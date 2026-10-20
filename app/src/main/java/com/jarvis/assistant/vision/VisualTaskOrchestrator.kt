@@ -117,14 +117,30 @@ class VisualTaskOrchestrator(
         if (elements.none { it.isEditable }) {
             val search = elements.filter { it.isClickable && !it.isEditable &&
                 it.primaryLabel.contains("search", ignoreCase = true) }
-            if (search.size != 1) {
-                AgentTaskEngine.recordAction("resolve Spotify Search", "Search control is ambiguous or unavailable", false)
-                return@withContext TaskActionResult(false, "Spotify Search is not uniquely visible; stopped without guessing.", groundingEngine.formatElementsSummary(elements, root), verified = false)
+            if (search.isEmpty()) {
+                AgentTaskEngine.recordAction("resolve Spotify Search", "Search control is unavailable", false)
+                return@withContext TaskActionResult(false, "Spotify Search is not visible; stopped without guessing.", groundingEngine.formatElementsSummary(elements, root), verified = false)
             }
-            val opened = handleClick(search.single().primaryLabel, taskGoal = goal)
-            if (!opened.success) return@withContext opened
-            delay(500)
-            elements = groundingEngine.scanScreen(service.getActiveRootNode())
+            // The bottom-nav Search tab is the reliable entry point, but Spotify's
+            // home screen can show several 'search'-labelled controls. Try them in
+            // order (exact 'search' label first) and verify the search field opened.
+            val ordered = search.sortedByDescending { it.primaryLabel.trim().equals("search", ignoreCase = true) }
+            var openedTab = false
+            for (candidate in ordered) {
+                val opened = handleClick(candidate.primaryLabel, taskGoal = goal)
+                if (!opened.success) continue
+                delay(500)
+                val rescan = groundingEngine.scanScreen(service.getActiveRootNode())
+                if (rescan.any { it.isEditable || it.className.contains("EditText", true) }) {
+                    elements = rescan
+                    openedTab = true
+                    break
+                }
+            }
+            if (!openedTab) {
+                AgentTaskEngine.recordAction("resolve Spotify Search", "No search control opened the search field", false)
+                return@withContext TaskActionResult(false, "Spotify search field did not open; stopped without guessing.", groundingEngine.formatElementsSummary(elements, root), verified = false)
+            }
         }
         val editable = elements.filter { it.isEditable || it.className.contains("EditText", true) }
         if (editable.size != 1) {
