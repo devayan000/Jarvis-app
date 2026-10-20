@@ -1253,8 +1253,21 @@ class JarvisConversationService : Service() {
                                     assistantText.contains("sorry, i can't") ||
                                     assistantText.contains("i'm not sure")
 
+                            // DEV STYLE: conversation awareness - overheard speech (the
+                            // operator talking to someone else) must never trigger commands.
+                            val recentExchange =
+                                System.currentTimeMillis() - lastAssistantActivityMs < 30_000L
+                            val knownCommand = com.jarvis.assistant.automation.command.CommandParser
+                                .parse(userUtterance).confidence >= 0.98f
+                            val addressedToJarvis = com.jarvis.assistant.automation.command
+                                .SpeechAddressFilter.isLikelyAddressedToAssistant(
+                                    userUtterance, recentExchange, knownCommand
+                                )
+                            if (!addressedToJarvis) {
+                                Log.i("JarvisService", "Ignoring speech not addressed to JARVIS (operator may be talking to someone else): '" + userUtterance + "'")
+                            }
                             // Only run fallback if Gemini Live did NOT call a tool AND did not express confusion
-                            if (!hasExecutedCommandInCurrentTurn && !isConfused) {
+                            else if (!hasExecutedCommandInCurrentTurn && !isConfused) {
                                 checkAndExecuteCommand(userUtterance)
                                 checkAssistantTextForCommands(currentTurnAssistantText.toString())
                             }
@@ -2879,6 +2892,10 @@ class JarvisConversationService : Service() {
     }
 
 
+    // DEV STYLE: when did JARVIS last speak/act - used to tell an ongoing
+    // exchange apart from the operator talking to someone else nearby.
+    private var lastAssistantActivityMs: Long = 0L
+
     private fun checkAndExecuteCommand(userSpeech: String) {
         val cleanSpeech = userSpeech.trim()
         if (cleanSpeech.isBlank()) return
@@ -3048,6 +3065,7 @@ class JarvisConversationService : Service() {
      * used for quick confirmations/cancellations that don't need a full Gemini round-trip.
      */
     private fun announce(message: String) {
+        lastAssistantActivityMs = System.currentTimeMillis()
         serviceScope.launch { _events.emit(message) }
     }
 
