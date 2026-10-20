@@ -843,7 +843,7 @@ class JarvisConversationService : Service() {
                     language = preferences.language,
                     isSilentExecutionMode = preferences.isSilentExecutionMode
                 )
-            )
+            ) + com.jarvis.assistant.agent.skills.MultiAgentSkills.buildRosterSection()
         }
     }
 

@@ -12,19 +12,33 @@ import com.jarvis.assistant.JarvisApp
 
 /** Requests Android authentication. Never stores a PIN or bypasses a secure lock. */
 object UnlockManager {
+
+    // Exact phrases (after wake-word stripping) — fastest path.
+    private val exactPhrases = setOf(
+        "unlock phone", "unlock my phone", "unlock the phone", "unlock",
+        "unlock the screen", "unlock screen",
+        "phone unlock koro", "phone unlock karo", "amar phone unlock koro",
+        "unlock koro", "unlock karo", "phone kholo", "phone khulo",
+        "phone open koro", "phone open karo",
+        "\u09ab\u09cb\u09a8 \u0986\u09a8\u09b2\u0995 \u0995\u09b0\u09cb", "\u0986\u09ae\u09be\u09b0 \u09ab\u09cb\u09a8 \u0986\u09a8\u09b2\u0995 \u0995\u09b0\u09cb", "\u0986\u09a8\u09b2\u0995 \u0995\u09b0\u09cb",
+        "\u09ab\u09cb\u09a8 \u0996\u09cb\u09b2\u09cb", "\u09ab\u09cb\u09a8 \u0996\u09c1\u09b2\u09cb",
+        "\u092b\u093c\u094b\u0928 \u0905\u0928\u0932\u0949\u0915 \u0915\u0930\u094b"
+    )
+
+    /** True when the user asks Jarvis to unlock the phone by voice. */
     fun isUnlockCommand(text: String): Boolean {
-        val clean = text.lowercase(java.util.Locale.ROOT)
-            .trim().trimEnd('?', '!', '.', '\u0964')
-        return clean in setOf(
-            "unlock phone", "unlock my phone", "unlock the phone", "unlock",
-            "unlock the screen", "unlock screen",
-            "phone unlock koro", "phone unlock karo", "amar phone unlock koro",
-            "unlock koro", "unlock karo", "phone kholo", "phone khulo",
-            "phone open koro", "phone open karo",
-            "\u09ab\u09cb\u09a8 \u0986\u09a8\u09b2\u0995 \u0995\u09b0\u09cb", "\u0986\u09ae\u09be\u09b0 \u09ab\u09cb\u09a8 \u0986\u09a8\u09b2\u0995 \u0995\u09b0\u09cb", "\u0986\u09a8\u09b2\u0995 \u0995\u09b0\u09cb",
-            "\u09ab\u09cb\u09a8 \u0996\u09cb\u09b2\u09cb", "\u09ab\u09cb\u09a8 \u0996\u09c1\u09b2\u09cb",
-            "\u092b\u093c\u094b\u0928 \u0905\u0928\u0932\u0949\u0915 \u0915\u0930\u094b"
-        )
+        var clean = text.lowercase(java.util.Locale.ROOT).trim()
+        // DEV STYLE: users say "Jarvis unlock my phone" — the wake word must not break the match.
+        for (w in listOf("hey jarvis", "ok jarvis", "yo jarvis", "jarvis bhai", "jarvis", "\u099c\u09be\u09b0\u09cd\u09ad\u09bf\u09b8")) {
+            if (clean.startsWith(w)) {
+                clean = clean.removePrefix(w).trim()
+                break
+            }
+        }
+        clean = clean.trimEnd('?', '!', '.', '\u0964')
+        if (clean in exactPhrases) return true
+        // DEV STYLE: in a phone-assistant context, "unlock" almost always means the phone.
+        return clean.contains("unlock") || clean.contains("\u0986\u09a8\u09b2\u0995") || clean.contains("\u0905\u0928\u0932\u0949\u0915")
     }
 
     fun requestUnlock(context: Context): String {
