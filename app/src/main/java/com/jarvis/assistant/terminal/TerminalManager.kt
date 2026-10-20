@@ -18,7 +18,7 @@ object TerminalManager {
     // Commands that need a real Linux filesystem — routed through proot + Alpine rootfs.
     private val prootCommands = setOf(
         "apt", "apt-get", "pkg", "apk", "python", "python3", "pip", "pip3",
-        "node", "nodejs", "npm", "npx", "gcc", "g++", "bash", "wget", "curl", "crontab"
+        "node", "nodejs", "npm", "npx", "gcc", "g++", "bash", "wget", "curl", "crontab", "git"
     )
 
     // Alpine packages JARVIS installs once, so python, node and downloads really work.
@@ -32,9 +32,9 @@ object TerminalManager {
         "npm" to listOf("nodejs", "npm"),
         "npx" to listOf("nodejs", "npm"),
         "bash" to listOf("bash"),
-        "wget" to listOf("wget"),
-        "curl" to listOf("curl"),
-        "git" to listOf("git"),
+        "wget" to listOf("wget", "ca-certificates"),
+        "curl" to listOf("curl", "ca-certificates"),
+        "git" to listOf("git", "git-perl", "ca-certificates"),
         "gcc" to listOf("build-base"),
         "g++" to listOf("build-base")
     )
@@ -149,7 +149,8 @@ object TerminalManager {
                 if (!ready) {
                     val result = TerminalResult(
                         newId(), command,
-                        (bootstrapLog.toString().trim() + "\nEnvironment setup failed — check internet connection.").trim(),
+                        (bootstrapLog.toString().trim() + "\nEnvironment setup failed — " +
+                                (PRootBootstrap.lastSetupError ?: "check internet connection") + ".").trim(),
                         -1
                     )
                     addToHistory(result)
@@ -172,6 +173,21 @@ object TerminalManager {
             if (useProot) {
                 pb.environment()["HOME"] = "/root"
                 pb.environment()["PATH"] = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+                // DEV STYLE: git push reuses the encrypted Developer Studio GitHub
+                // token - no password prompts inside the terminal.
+                if (mapped.startsWith("git ")) {
+                    val token = runCatching {
+                        com.jarvis.assistant.data.preferences.GithubPreferences(
+                            com.jarvis.assistant.JarvisApp.instance
+                        ).token
+                    }.getOrDefault("")
+                    if (token.isNotBlank()) {
+                        PRootBootstrap.ensureGitAskpass(token)?.let { askpass ->
+                            pb.environment()["GIT_ASKPASS"] = askpass
+                            pb.environment()["GIT_TERMINAL_PROMPT"] = "0"
+                        }
+                    }
+                }
             }
             val proc = pb.start()
             val out = StringBuilder()
