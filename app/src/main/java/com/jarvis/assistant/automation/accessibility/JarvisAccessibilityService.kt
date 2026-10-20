@@ -1653,6 +1653,9 @@ class JarvisAccessibilityService : AccessibilityService() {
             return current == expected
         }
         fun setValue(node: AccessibilityNodeInfo, value: String): Boolean {
+            // Many apps (Spotify, social clients) reject ACTION_SET_TEXT until the
+            // field is explicitly focused by the service, so focus first, then set.
+            node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
             val args = Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
             }
