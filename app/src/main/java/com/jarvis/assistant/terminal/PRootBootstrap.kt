@@ -110,6 +110,7 @@ object PRootBootstrap {
     /** Full proot launcher: runs [inner] inside the Linux rootfs. */
     fun launchCommand(inner: String): List<String> {
         val rootfs = rootfsDir().absolutePath
+        File(rootfs, "workspace").mkdirs()
         val cwd = TerminalManager.currentDir()
         val workDir = if (cwd.startsWith("/sdcard") || cwd.startsWith("/storage")) cwd else "/root"
         val appFiles = baseDir().parentFile?.absolutePath ?: ""
