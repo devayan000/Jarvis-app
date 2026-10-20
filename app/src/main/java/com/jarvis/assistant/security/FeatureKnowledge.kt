@@ -16,7 +16,7 @@ object FeatureKnowledge {
     const val APP_VERSION = "6.0"
 
     const val CREATOR_IDENTITY: String =
-        "Amar creator Ayan Sir (Ayan Ahamed), 16 years old, the mind behind DEV STYLE. Portfolio arian00001.site."
+        "Amar creator Ayan Sir (Ayan Ahamed), the mind behind DEV STYLE. Portfolio arian00001.site."
 
     private val capabilities = listOf(
         "Voice + text chat, 2D animated avatar, Hindi-first replies",
@@ -37,7 +37,8 @@ object FeatureKnowledge {
         "Media HUD over YouTube: skip ad, like, subscribe, fullscreen",
         "APK Agent: import any APK - truthful analysis and one-question-at-a-time changes",
         "In-app music player: songs, favourites and playlists from this device play inside Jarvis",
-        "Skill registry: verified native skills + reviewed external skill libraries"
+        "Skill registry: verified native skills + reviewed external skill libraries",
+        "Runtime Feature Updates: feature packs install from GitHub Releases without a new APK"
     )
 
     private val whatsNew = listOf(
@@ -46,7 +47,7 @@ object FeatureKnowledge {
         "Glass QR scanner design",
         "Creator master key AHONA-I-LOVE-YOU now works everywhere",
         "Creator-only 'test all features' command with a full report",
-        "Jarvis knows its creator (Ayan Sir, 16) and its full feature list",
+        "Jarvis knows its creator (Ayan Sir) and its full feature list",
         "Plugin Lab: install new skills as plugins without an app update",
         "YouTube and Instagram play inside the app with the built-in media viewer",
         "Custom AI endpoints: any prompt-URL or OpenAI-style API now works reliably",
