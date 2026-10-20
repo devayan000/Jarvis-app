@@ -202,6 +202,10 @@ class SettingsFragment : Fragment() {
             startActivity(Intent(requireContext(), com.jarvis.assistant.ui.devstudio.DevStudioActivity::class.java))
         }
 
+        binding.rowRuntimeUpdates.setOnClickListener {
+            startActivity(Intent(requireContext(), RuntimeUpdatesActivity::class.java))
+        }
+
         binding.rowMemory.setOnClickListener {
             startActivity(Intent(requireContext(), MemoryActivity::class.java))
         }

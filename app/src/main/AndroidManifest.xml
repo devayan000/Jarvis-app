@@ -152,6 +152,8 @@
             android:windowSoftInputMode="adjustResize" />
         <activity android:name=".ui.home.UpdatesActivity" android:exported="false" />
         <activity android:name=".ui.settings.OrbVisualActivity" android:exported="false" />
+        <activity android:name=".ui.settings.RuntimeUpdatesActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".runtime.FeatureViewerActivity" android:exported="false" />
     <activity android:name=".scanner.ScannerActivity" android:exported="false" />
         <activity android:name=".battery.BatteryActivity" android:exported="false" />
         <activity android:name=".media.MediaLibraryActivity" android:exported="false" />
