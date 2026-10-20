@@ -2978,6 +2978,42 @@ class JarvisConversationService : Service() {
                 }
             }
         }
+        // DEV STYLE: "<file name> run kore dao" - find it on storage, run it with npm, open the localhost preview in Chrome
+        run {
+            val lower = cleanSpeech.lowercase(Locale.ROOT)
+            val wantsRun = Regex("(^|[^a-z])(run|chalao|chalu|start)([^a-z]|$)").containsMatchIn(lower)
+            val fileIntent = Regex("(npm|node|localhost|preview|file|project)").containsMatchIn(lower)
+            if (wantsRun && fileIntent) {
+                lastHandledCommandText = cleanSpeech
+                val name = com.jarvis.assistant.terminal.DevProjectRunner.extractName(lower)
+                if (name.isBlank()) {
+                    announce("Kon file ba project ta run korbo, Boss? Namen bolen - ami storage theke khuje niye npm diye chalu kore Chrome e localhost preview khule debo.")
+                } else {
+                    announce("Thik ache Boss, " + name + " storage e khujchi...")
+                    serviceScope.launch {
+                        val result = com.jarvis.assistant.terminal.DevProjectRunner.runByName(this@JarvisConversationService, name)
+                        announce(result.message)
+                        if (!result.success) {
+                            runCatching {
+                                com.jarvis.assistant.bugs.BugDetectionService.report(
+                                    this@JarvisConversationService,
+                                    feature = "Run File",
+                                    command = name,
+                                    expected = "The named project is found on storage, npm installs and starts it, and the localhost preview opens in Chrome.",
+                                    actual = result.message.take(500),
+                                    errorType = com.jarvis.assistant.bugs.BugDetectionService.ErrorType.UNKNOWN,
+                                    errorMessage = "npm run failed",
+                                    rootCause = "Saved to the creator bug log so the creator can review and fix it.",
+                                    severity = com.jarvis.assistant.bugs.BugDetectionService.Severity.LOW,
+                                    reproductionSteps = name
+                                )
+                            }
+                        }
+                    }
+                }
+                return
+            }
+        }
         // DEV STYLE: creator identity and the creator's own problem report - instant answers
         run {
             val lower = cleanSpeech.lowercase(Locale.ROOT)
