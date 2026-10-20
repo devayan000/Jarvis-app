@@ -65,6 +65,18 @@ jobs:
           key-password: ${{ secrets.JARVIS_RELEASE_KEY_PASSWORD }}
           certificate-sha256: ${{ secrets.JARVIS_RELEASE_CERT_SHA256 }}
 
+      - name: Restore stable debug signing key
+
+        run: |
+
+          if [ -f .github/debug.keystore ]; then
+
+            mkdir -p ~/.android
+
+            cp .github/debug.keystore ~/.android/debug.keystore
+
+          fi
+
       - name: Build debug APK with the Gradle wrapper (:app assembleDebug)
         run: ./gradlew :app:assembleDebug --stacktrace --warning-mode all
 
