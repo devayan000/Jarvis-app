@@ -40,9 +40,9 @@ object MacroBrain {
         if (mentions && isCreateIntent(c)) return clean.trim()
         val eventHappens = listOf("asle", "ashle", "ele", "ashen", "ashche", "jokhon", "jakhon").any { c.contains(it) } ||
             c.contains("when a message") || c.contains("when i get a message") || c.contains("message arrives")
-        val hasAction = listOf("reply", "uttor", "\u0989\u09a4\u09cd\u09a4\u09b0", "notify", "pathabe", "pathiye", "bajabe", "play", "khule").any { c.contains(it) }
-        val mentionsApp = c.contains("whatsapp") || c.contains("message") || c.contains("msg") || c.contains("notification") || c.contains("noti") ||
-            APP_PACKAGES.keys.any { c.contains(it) }
+        val hasAction = listOf("reply", "uttor", "notify", "pathabe", "pathiye", "bajabe", "play", "khule").any { c.contains(it) }
+        val mentionsApp = c.contains("whatsapp") || c.contains("message") || c.contains("msg") ||
+            c.contains("notification") || c.contains("noti") || APP_PACKAGES.keys.any { c.contains(it) }
         return if (eventHappens && hasAction && mentionsApp) clean.trim() else null
     }
 
@@ -54,24 +54,17 @@ object MacroBrain {
         val app = JarvisApp.instance
         val existing = MacroStore.list(app).firstOrNull { it.prompt.equals(prompt.trim(), ignoreCase = true) }
         if (existing != null)
-            return "Eta already banano ache, Sir - \"" + existing.name + "\". Macro Center e on/off korte parben."
+            return "Eta already banano ache, Sir - " + existing.name + ". Macro Center e on/off korte parben."
         val macro = buildViaBrain(app, prompt) ?: buildViaRules(prompt)
         if (macro == null) {
             return "Ektu clearly bolen, Sir - kon app e kiko hobar por Jarvis ki korbe? " +
-                "Example: \"Jarvis, WhatsApp e message asle deep-think kore reply diye de\" " +
-                "ba \"Jarvis, ekta automation banao - Spotify khulle amar playlist cholabe\"."
+                "Example: Jarvis, WhatsApp e message asle deep-think kore reply diye de - " +
+                "ba: Jarvis, ekta automation banao - Spotify khulle amar playlist cholabe."
         }
         MacroStore.save(app, macro)
-        return "Automation banano hoyeche, Sir!
-
-" + macro.name + "
-" +
-            "Trigger: " + macro.trigger.describe() + "
-" +
-            macro.actions.joinToString("
-") { "- " + it.describe() } + "
-
-" +
+        return "Automation banano hoyeche, Sir!\n\n" + macro.name + "\n" +
+            "Trigger: " + macro.trigger.describe() + "\n" +
+            macro.actions.joinToString("\n") { "- " + it.describe() } + "\n\n" +
             "Ekhon theke background e cholbe. Settings > Macro Center theke on/off, run now ar history control korte parben."
     }
 
@@ -80,26 +73,16 @@ object MacroBrain {
         val prefs = app.preferences
         val endpoint = EndpointConfig.httpEndpoint(prefs.apiKey, prefs.customEndpoint) ?: return null
         val schema =
-            "You convert automation requests into strict JSON for an Android macro engine. Allowed values:
-" +
-            "trigger: {\"type\":\"notification\",\"packages\":[\"com.whatsapp\"],\"keyword\":\"optional text\"} or {\"type\":\"manual\"}
-" +
-            "actions (array, at least one):
-" +
-            "{\"type\":\"brain_reply\",\"style\":\"deep\"} - AI thinks about the message and replies via the notification quick-reply
-" +
-            "{\"type\":\"ui_task\",\"goal\":\"short description\",\"steps\":[{\"type\":\"tap|type|enter|back|home|wait\",\"value\":\"label to tap, text to type, or milliseconds\"}]}
-" +
-            "{\"type\":\"open_app\",\"package\":\"com.spotify.music\"}
-" +
-            "{\"type\":\"notify\",\"text\":\"message to show the user\"}
-" +
-            "Known packages: WhatsApp com.whatsapp, Spotify com.spotify.music, YouTube com.google.android.youtube, Instagram com.instagram.android, Telegram org.telegram.messenger, Messenger com.facebook.orca, Gmail com.google.android.gm, Facebook com.facebook.katana.
-" +
-            "Steps run in order on the target app's screen - tap opens buttons/menus, type fills the app's text field, enter submits.
-" +
-            "Reply ONLY with the JSON object, no other text.
-" +
+            "You convert automation requests into strict JSON for an Android macro engine. Allowed values:\n" +
+            "trigger: {\"type\":\"notification\",\"packages\":[\"com.whatsapp\"],\"keyword\":\"optional text\"} or {\"type\":\"manual\"}\n" +
+            "actions (array, at least one):\n" +
+            "{\"type\":\"brain_reply\",\"style\":\"deep\"} - AI thinks about the message and replies via the notification quick-reply\n" +
+            "{\"type\":\"ui_task\",\"goal\":\"short description\",\"steps\":[{\"type\":\"tap|type|enter|back|home|wait\",\"value\":\"label to tap, text to type, or milliseconds\"}]}\n" +
+            "{\"type\":\"open_app\",\"package\":\"com.spotify.music\"}\n" +
+            "{\"type\":\"notify\",\"text\":\"message to show the user\"}\n" +
+            "Known packages: WhatsApp com.whatsapp, Spotify com.spotify.music, YouTube com.google.android.youtube, Instagram com.instagram.android, Telegram org.telegram.messenger, Messenger com.facebook.orca, Gmail com.google.android.gm, Facebook com.facebook.katana.\n" +
+            "Steps run in order on the target app screen - tap opens buttons/menus, type fills the app text field, enter submits.\n" +
+            "Reply ONLY with the JSON object, no other text.\n" +
             "Request: " + prompt.take(1200)
         val raw = runCatching { HttpChatClient().ask(endpoint, schema, prefs.apiKey, prefs.aiModel) }.getOrNull() ?: return null
         val start = raw.indexOf('{')
@@ -118,7 +101,7 @@ object MacroBrain {
         val appEntry = APP_PACKAGES.entries.firstOrNull { c.contains(it.key) }
         val eventHappens = listOf("asle", "ashle", "ele", "ashen", "ashche", "jokhon", "jakhon").any { c.contains(it) } ||
             c.contains("when a message") || c.contains("message arrives")
-        val wantsReply = c.contains("reply") || c.contains("uttor") || c.contains("\u0989\u09a4\u09cd\u09a4\u09b0")
+        val wantsReply = c.contains("reply") || c.contains("uttor")
 
         if (wantsReply && (eventHappens || appEntry?.key == "whatsapp" || c.contains("whatsapp"))) {
             val packages = (appEntry?.value ?: APP_PACKAGES["whatsapp"]!!).toSet()
