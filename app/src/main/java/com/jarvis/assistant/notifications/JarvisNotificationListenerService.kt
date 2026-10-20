@@ -53,11 +53,14 @@ class JarvisNotificationListenerService : NotificationListenerService() {
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
         val category = n.category ?: ""
         NotificationBriefingBuilder.addNotification(packageName, title, text, category, sbn.id, sbn.postTime)
-
-        // DEV STYLE — WhatsApp Auto Reply module hook
-        if (packageName in WhatsAppAutoReplyManager.WHATSAPP_PACKAGES) {
-            runCatching {
-                val replyAction = n.actions?.firstOrNull { it.remoteInputs != null && it.remoteInputs.isNotEmpty() }
+// DEV STYLE — Macro Center: every notification is checked against the
+        // user automations first; when a macro matched, the older WhatsApp Auto
+        // Reply rule module stands down so only one reply goes out.
+        runCatching {
+            val replyAction = n.actions?.firstOrNull { it.remoteInputs != null && it.remoteInputs.isNotEmpty() }
+            val handledByMacro = com.jarvis.assistant.macro.MacroEngine.get(applicationContext)
+                .onNotification(packageName, title, text, replyAction)
+            if (!handledByMacro && packageName in WhatsAppAutoReplyManager.WHATSAPP_PACKAGES) {
                 WhatsAppAutoReplyManager.get(applicationContext).handleNotification(title, text, replyAction)
             }
         }
