@@ -2138,14 +2138,25 @@ class JarvisConversationService : Service() {
                 result.put("message", "No shell command was given.")
                 } else {
                 val run = com.jarvis.assistant.terminal.TerminalManager.runSuspend(command, automationToolTimeoutMs())
-                runCatching {
-                val terminalIntent = android.content.Intent(this@JarvisConversationService, com.jarvis.assistant.terminal.TerminalActivity::class.java)
-                terminalIntent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                startActivity(terminalIntent)
-                }
                 result.put("success", run.exitCode == 0)
                 result.put("exit_code", run.exitCode)
-                result.put("message", "Ran inside JARVIS's own built-in Linux terminal (Termux was NOT used). Output:\n" + run.output.take(4000))
+                result.put("message", "Ran silently in the background inside JARVIS's own built-in Linux terminal - no terminal screen was opened (Termux was NOT used). Output:\n" + run.output.take(4000))
+                if (run.exitCode != 0) {
+                    runCatching {
+                        com.jarvis.assistant.bugs.BugDetectionService.report(
+                            this@JarvisConversationService,
+                            feature = "Terminal",
+                            command = command,
+                            expected = "The command finishes with exit code 0 in the built-in Linux terminal.",
+                            actual = run.output.take(500),
+                            errorType = com.jarvis.assistant.bugs.BugDetectionService.ErrorType.UNKNOWN,
+                            errorMessage = "Exit code " + run.exitCode,
+                            rootCause = "The terminal command returned a non-zero exit code - saved to the creator bug log so the creator can review and fix it.",
+                            severity = com.jarvis.assistant.bugs.BugDetectionService.Severity.LOW,
+                            reproductionSteps = command
+                        )
+                    }
+                }
                 }
                 }
 
@@ -2905,7 +2916,7 @@ class JarvisConversationService : Service() {
             val verifier = com.jarvis.assistant.security.CreatorVerifier
             if (verifier.isCreatorPhrase(cleanSpeech)) {
                 com.jarvis.assistant.security.CreatorAuthenticationService.markCreatorVerified(this)
-                announce("Hello Ayan Sir! You are my creator, 16 years old, the mind behind DEV STYLE. Creator console and Premium are unlocked. Say 'test all features' and I will test everything and report.")
+                announce("Hello Ayan Sir! Tumi amar creator - Ayan Sir, DEV STYLE. Creator mode on: Creator console and Premium are unlocked. Say 'test all features' and I will test everything and report.")
                 return
             }
         }
@@ -2965,6 +2976,35 @@ class JarvisConversationService : Service() {
                     announce(com.jarvis.assistant.security.FeatureKnowledge.whatsNewText())
                     return
                 }
+            }
+        }
+        // DEV STYLE: creator identity and the creator's own problem report - instant answers
+        run {
+            val lower = cleanSpeech.lowercase(Locale.ROOT)
+            val creatorQ = Regex("(who (created|made|create) you|amar creator ke|tomar creator ke|tomake ke banai|ke banais|ke banano|banaishe)")
+            if (creatorQ.containsMatchIn(lower)) {
+                lastHandledCommandText = cleanSpeech
+                if (com.jarvis.assistant.security.CreatorAuthenticationService.isCreator(this)) {
+                    announce("Boss, tumi to amar creator! Ayan Sir, DEV STYLE - ami tomar-i banano Jarvis.")
+                } else {
+                    announce("Amake amar creator Ayan Ahamed banaishe - brand DEV STYLE. Portfolio arian00001.site, YouTube JARVIS AI, Telegram DevStyleHQ, Instagram dev_ayan00001.")
+                }
+                return
+            }
+            val problemQ = Regex("(kono )?(problem|bug|error)( ase| ache| dekhao| dikha| koto| report| dao)|bug report|problem report|ki problem|kaj er report")
+            if (problemQ.containsMatchIn(lower)) {
+                lastHandledCommandText = cleanSpeech
+                if (com.jarvis.assistant.security.CreatorAuthenticationService.isCreator(this)) {
+                    val bugs = com.jarvis.assistant.bugs.BugReportRepository(this).loadAll()
+                    announce(
+                        if (bugs.isEmpty()) "Boss, ekhon porjonto kono problem record kori nai - sob kaj thik cholche."
+                        else "Boss, ami " + bugs.size + " ta problem record korechi. Notun gulo:" +
+                            bugs.take(5).joinToString(" ") { "- " + it.feature + " (" + it.errorType + ")" + (if (it.occurrences > 1) " " + it.occurrences + " bar" else "") }
+                    )
+                } else {
+                    announce("Ei report ta creator-only, Sir. Amar creator Ayan Sir ei report ta dekhe fix korben.")
+                }
+                return
             }
         }
         // DEV STYLE: instant command pack (10000+ multilingual phrases) - fast responses
