@@ -105,9 +105,9 @@ jobs:
 
       - name: Compute SHA-256
         run: |
-          cd apk
-          sha256sum *.apk > apk-sha256.txt
-          cat apk-sha256.txt
+          APK=$(find apk -name '*.apk' | head -1)
+          echo "APK: $APK"
+          sha256sum "$APK" | tee apk-sha256.txt
 
       - name: Create GitHub release with the APK
         env:
@@ -115,7 +115,8 @@ jobs:
         run: |
           TAG="apk-build-${{ github.run_number }}"
           APK=$(find apk -name '*.apk' | head -1)
-          gh release create "$TAG" "$APK" apk/apk-sha256.txt \
+          cp "$APK" app-debug.apk
+          gh release create "$TAG" app-debug.apk apk-sha256.txt \
             --repo "$GITHUB_REPOSITORY" \
             --title "Jarvis APK - build ${{ github.run_number }}" \
-            --notes "Latest Jarvis debug APK with all current fixes. Download the APK below and install it on your phone."
+            --notes "Latest Jarvis debug APK with all current fixes. Download app-debug.apk below and install it on your phone."
