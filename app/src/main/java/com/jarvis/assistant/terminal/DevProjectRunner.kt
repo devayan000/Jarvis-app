@@ -153,7 +153,7 @@ object DevProjectRunner {
     }
 
     /** The path as the built-in terminal itself sees shared storage. */
-    private fun terminalPath(dir: File): String? {
+    private suspend fun terminalPath(dir: File): String? {
         val abs = dir.absolutePath
         val candidates = listOf(abs, abs.replace("/storage/emulated/0", "/sdcard"))
         for (c in candidates) {
