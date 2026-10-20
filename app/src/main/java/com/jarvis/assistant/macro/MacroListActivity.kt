@@ -19,7 +19,7 @@ import java.util.Locale
 
 /**
  * DEV STYLE - Macro Center.
- * The MacroDroid-style home of Jarvis's automations: toggle, run now,
+ * The MacroDroid-style home of Jarvis automations: toggle, run now,
  * delete, and the recent activity of every macro.
  */
 class MacroListActivity : AppCompatActivity() {
@@ -47,7 +47,7 @@ class MacroListActivity : AppCompatActivity() {
             typeface = Typeface.DEFAULT_BOLD
         })
         root.addView(TextView(this).apply {
-            text = "Jarvis ke bolei automation banano jay - emon: \"Jarvis, WhatsApp e message asle deep-think kore reply diye de\"."
+            text = "Jarvis ke bolei automation banano jay - emon: Jarvis, WhatsApp e message asle deep-think kore reply diye de."
             textSize = 13f
             setTextColor(Color.parseColor("#6B7280"))
             setPadding(0, dp(6), 0, dp(4))
@@ -64,8 +64,7 @@ class MacroListActivity : AppCompatActivity() {
         val macros = MacroStore.list(this)
         if (macros.isEmpty()) {
             root.addView(TextView(this).apply {
-                text = "Ekono kono automation nei.
-Jarvis ke bolen - ekhane dekha jabe."
+                text = "Ekono kono automation nei.\nJarvis ke bolen - ekhane dekha jabe."
                 textSize = 14f
                 setTextColor(Color.parseColor("#9CA3AF"))
                 setPadding(0, dp(28), 0, 0)
@@ -117,9 +116,7 @@ Jarvis ke bolen - ekhane dekha jabe."
             setTextColor(Color.parseColor("#111827"))
         })
         card.addView(TextView(this).apply {
-            text = macro.trigger.describe() + "
-" + macro.actions.joinToString("
-") { "- " + it.describe() }
+            text = macro.trigger.describe() + "\n" + macro.actions.joinToString("\n") { "- " + it.describe() }
             textSize = 12f
             setTextColor(Color.parseColor("#6B7280"))
             setPadding(0, dp(4), 0, 0)
