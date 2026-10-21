@@ -57,4 +57,10 @@ sealed class JarvisCommand {
     // DEV STYLE: Macro Center - MacroDroid-style automations built by the macro brain
     data class CreateMacro(val prompt: String) : JarvisCommand()
     object ListMacros : JarvisCommand()
+
+    // DEV STYLE: Gmail IMAP integration - voice email commands
+    object ReadLatestEmail : JarvisCommand()
+    object SummarizeEmails : JarvisCommand()
+    data class DraftEmailReply(val instruction: String) : JarvisCommand()
+    object SendEmailReply : JarvisCommand()
 }
