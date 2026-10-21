@@ -27,10 +27,14 @@ android {
         applicationId = "com.jarvis.assistant"
         minSdk = 26
         targetSdk = 28
-        versionCode = 158
-        versionName = "3.4.2"
+        versionCode = 159
+        versionName = "3.5.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "RUNTIME_MANIFEST_URL", buildConfigString(configuredValue("JARVIS_RUNTIME_MANIFEST_URL").orEmpty()))
+        buildConfigField("String", "RUNTIME_PUBLIC_KEY", buildConfigString(configuredValue("JARVIS_RUNTIME_PUBLIC_KEY").orEmpty()))
+        buildConfigField("String", "RUNTIME_SIGNING_KEY_ID", buildConfigString(configuredValue("JARVIS_RUNTIME_SIGNING_KEY_ID").orEmpty()))
+        buildConfigField("String", "RUNTIME_APPROVED_HOSTS", buildConfigString(configuredValue("JARVIS_RUNTIME_APPROVED_HOSTS") ?: "github.com,api.github.com,objects.githubusercontent.com,release-assets.githubusercontent.com"))
         buildConfigField("String", "DEVELOPER_NAME", buildConfigString(developerName.ifBlank { "Unverified developer" }))
         buildConfigField("String", "COPYRIGHT_OWNER", buildConfigString(copyrightOwner.ifBlank { "Unconfigured" }))
         buildConfigField("String", "PINNED_RELEASE_CERT_SHA256", buildConfigString(releaseCertSha256))
