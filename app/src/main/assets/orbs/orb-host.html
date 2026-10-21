@@ -9,7 +9,7 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden}
 <iframe id="stage" allow="microphone; autoplay" title="Jarvis orb"></iframe>
 <script>
 (function () {
-  var FILES = { jarvis1: "reactor/index.html", "voice-orb": "voice-orb.html", "face-flow": "face-flow/index.html" };
+  var FILES = { jarvis1: "reactor/index.html", "voice-orb": "voice-orb.html", "face-flow": "face-flow/index.html", "hud-avatar": "../hud/index.html" };
   var frame = document.getElementById("stage");
   var current = null, theme = "light", accent = "", lastState = "idle", lastAudio = {amp:0,bass:0,high:0};
   frame.addEventListener("load", function(){ post({type:"jarvis:state",state:lastState}); post({type:"jarvis:audio",amp:lastAudio.amp,bass:lastAudio.bass,high:lastAudio.high}); });

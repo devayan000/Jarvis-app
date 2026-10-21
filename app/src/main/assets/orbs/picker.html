@@ -26,6 +26,7 @@
  .t1{background:radial-gradient(circle at 50% 50%,rgba(255,185,105,.95),rgba(255,150,214,.65) 42%,rgba(8,8,13,.2) 72%)}
  .t2{background:radial-gradient(circle at 50% 50%,rgba(94,234,212,.9),rgba(122,132,255,.6) 45%,rgba(8,8,13,.2) 74%)}
  .t3{background:conic-gradient(from 210deg,rgba(154,123,255,.9),rgba(79,214,230,.75),rgba(255,138,210,.8),rgba(154,123,255,.9))}
+ .t4{background:radial-gradient(circle at 50% 38%,rgba(190,242,100,.95),rgba(101,163,13,.55) 48%,rgba(8,20,12,.3) 75%)}
  .cname{font-size:14.5px;font-weight:700}
  .ctag{font-size:9.5px;letter-spacing:.13em;margin-left:7px;color:var(--p3);border:1px solid var(--line);border-radius:999px;padding:2px 7px;vertical-align:1px}
  .cline{font-size:11.5px;line-height:1.45;color:var(--mute);margin-top:3px}
@@ -55,7 +56,9 @@
    { id: "voice-orb", name: "Voice Orb", tag: "IMMERSIVE", file: "voice-orb.html", cls: "t2",
      line: "Four-state orb — idle, listening, thinking, speaking — driven by live audio bands." },
    { id: "face-flow", name: "Face Flow 3D", tag: "PREMIUM 3D", file: "face-flow/index.html", cls: "t3",
-     line: "Lifelike three-dimensional face with motion flow and voice-timed dialogue." }
+     line: "Lifelike three-dimensional face with motion flow and voice-timed dialogue." },
+   { id: "hud-avatar", name: "HUD Avatar", tag: "CLASSIC", file: "../hud/index.html", cls: "t4",
+     line: "The original holographic HUD with the live avatar and mic controls." }
   ];
   var selected = "jarvis1", applied = null, prev = document.getElementById("prev");
   var grid = document.getElementById("grid"), badge = document.getElementById("badge"),

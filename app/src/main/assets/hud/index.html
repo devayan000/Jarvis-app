@@ -451,5 +451,19 @@ void main(){
   applyState('idle', 0);
 })();
 </script>
+
+<script>
+/* Orb-host bridge: react to state/audio/say messages from the home screen. */
+(function () {
+  window.addEventListener("message", function (ev) {
+    try {
+      var m = ev.data || {};
+      if (m.type === "jarvis:state" && window.setOrbState) window.setOrbState(String(m.state || "idle"), 0);
+      else if (m.type === "jarvis:audio" && window.setAudioLevel) window.setAudioLevel(Math.max(0, Math.min(1, Number(m.amp) || 0)));
+      else if (m.type === "jarvis:say" && window.updateLiveAssistantResponse) window.updateLiveAssistantResponse(String(m.text || ""));
+    } catch (e) {}
+  });
+}());
+</script>
 </body>
 </html>
