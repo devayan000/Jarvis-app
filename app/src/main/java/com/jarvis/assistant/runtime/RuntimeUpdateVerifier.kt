@@ -13,6 +13,7 @@ object RuntimeUpdateVerifier {
                sdk: Int, now: Instant = Instant.now()): VerifiedRuntimeManifest {
         require(envelope.toByteArray(Charsets.UTF_8).size <= 131072) { "Manifest too large" }
         require(publicKey.isNotBlank() && keyId.isNotBlank()) { "Trusted runtime signing key not configured" }
+        RuntimeProtocol.validateJsonDepth(envelope)
         val e = JSONObject(envelope)
         RuntimeProtocol.requireKeys(e, setOf("signed_payload", "signing_key_id", "signature"))
         require(e.getString("signing_key_id") == keyId) { "Untrusted signing key" }
@@ -23,7 +24,9 @@ object RuntimeUpdateVerifier {
         val verifier = Signature.getInstance("SHA256withRSA")
         verifier.initVerify(key); verifier.update(bytes)
         require(verifier.verify(Base64.getDecoder().decode(e.getString("signature")))) { "Invalid manifest signature" }
-        val p = JSONObject(String(bytes, Charsets.UTF_8))
+        val signedText = String(bytes, Charsets.UTF_8)
+        RuntimeProtocol.validateJsonDepth(signedText)
+        val p = JSONObject(signedText)
         require(RuntimeProtocol.canonical(p).toByteArray(Charsets.UTF_8).contentEquals(bytes)) { "Noncanonical manifest" }
         RuntimeProtocol.requireKeys(p, setOf("schema_version", "runtime_version", "minimum_supported_app_version", "release_title", "release_notes", "published_at", "expires_at", "update_type", "required_security_update", "compatibility", "modules", "signing_key_id"))
         require(RuntimeProtocol.integer(p, "schema_version") == 2L) { "Unsupported schema version" }

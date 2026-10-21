@@ -24,6 +24,14 @@ object RuntimeProtocol {
     fun integer(o: JSONObject, key: String): Long {
         val v = o.get(key); require(v is Int || v is Long) { "Integer required: " + key }; return (v as Number).toLong()
     }
+    fun validateJsonDepth(text: String) {
+        var depth = 0; var quoted = false; var escaped = false
+        for (c in text) {
+            if (quoted) { if (escaped) escaped = false else if (c == '\\') escaped = true else if (c == '"') quoted = false }
+            else when (c) { '"' -> quoted = true; '{', '[' -> { depth++; require(depth <= 12) { "JSON nesting limit" } }; '}', ']' -> { depth--; require(depth >= 0) } }
+        }
+        require(!quoted && depth == 0) { "Malformed JSON" }
+    }
     /** Canonical subset: sorted ASCII keys, integral numbers, UTF-8 strings, no whitespace. */
     fun canonical(v: Any?, depth: Int = 0): String {
         require(depth <= 12) { "JSON nesting limit" }

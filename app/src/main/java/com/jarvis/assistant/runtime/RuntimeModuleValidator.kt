@@ -18,6 +18,7 @@ object RuntimeModuleValidator {
     }
     fun validateJson(text: String, module: RuntimeModule) {
         require(text.toByteArray(Charsets.UTF_8).size <= RuntimeProtocol.MAX_MODULE_BYTES)
+        RuntimeProtocol.validateJsonDepth(text)
         if (module.type == "commands") {
             val p = JSONObject(text)
             RuntimeProtocol.requireKeys(p, setOf("id", "name", "version", "description", "author", "commands"))
