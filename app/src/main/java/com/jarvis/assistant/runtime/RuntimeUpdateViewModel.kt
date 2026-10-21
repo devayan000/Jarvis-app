@@ -34,7 +34,7 @@ class RuntimeUpdateViewModel(application: Application) : AndroidViewModel(applic
             try {
                 RuntimeUpdateManager.install(getApplication(), m) { bytes, total -> mutable.update { it.copy(downloaded = bytes, total = total, message = if (bytes == total) "Verifying and validating runtime…" else "Downloading runtime resources…") } }
                 mutable.value = RuntimeUpdateState("Runtime " + m.version + " installed after validation. Previous runtime preserved.")
-            } catch (e: CancellationException) { mutable.update { it.copy(message = "Download cancelled. Current runtime is unchanged.", busy = false, downloaded = 0, total = 0) }; throw e }
+            } catch (e: CancellationException) { mutable.update { it.copy(message = if (RuntimeModuleRegistry.version(getApplication()) == m.version) "Runtime " + m.version + " is active." else "Download cancelled. Current runtime is unchanged.", busy = false, downloaded = 0, total = 0) }; throw e }
             catch (e: Exception) { mutable.update { it.copy(message = e.message ?: "Update failed. Previous runtime preserved.", busy = false, error = true) } }
         }
     }

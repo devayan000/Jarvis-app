@@ -20,9 +20,9 @@ object RuntimeUrlPolicy {
     }
 }
 
-class RuntimeUpdateDownloader(private val githubToken: String = "") {
-    private val client = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
-        .connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).callTimeout(120, TimeUnit.SECONDS).build()
+class RuntimeUpdateDownloader(private val githubToken: String = "",
+    private val client: OkHttpClient = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
+        .connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).callTimeout(120, TimeUnit.SECONDS).build()) {
     suspend fun download(url: String, output: File, expected: Long?, limit: Long, progress: (Long) -> Unit = {}) = withContext(Dispatchers.IO) {
         var attempt = 0
         while (true) {

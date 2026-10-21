@@ -24,6 +24,14 @@ class RuntimeVersionStore(val root: File) {
         val s = state()
         if (s.optBoolean("pending")) { s.put("active", s.optString("previous")).put("previous", "").put("pending", false); record(s, "Interrupted activation rolled back"); write(s) }
     }
+    fun rollbackInvalidActive(valid: (File) -> Boolean) {
+        val s = state(); val active = s.optString("active")
+        if (active.isBlank() || valid(directory(active))) return
+        val previous = s.optString("previous")
+        val restore = if (previous.isNotBlank() && valid(directory(previous))) previous else ""
+        s.put("active", restore).put("previous", "").put("pending", false)
+        record(s, "Invalid active runtime rolled back"); write(s)
+    }
     fun activate(version: String, validate: () -> Unit, healthCheck: () -> Unit) {
         recoverPending()
         val before = state()

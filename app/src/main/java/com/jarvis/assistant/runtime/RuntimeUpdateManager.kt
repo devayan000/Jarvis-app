@@ -16,10 +16,10 @@ object RuntimeUpdateManager {
     fun currentAppVersion(): String = BuildConfig.VERSION_NAME
     fun lastChecked(c: Context): Long = prefs(c).getLong("checked", 0)
     fun dismiss(c: Context, m: VerifiedRuntimeManifest) { if (!m.required) prefs(c).edit().putString("dismissed", m.version).apply() }
-    fun shouldOffer(c: Context, m: VerifiedRuntimeManifest): Boolean = m.required || prefs(c).getString("dismissed", "") != m.version
+    fun shouldOffer(c: Context, m: VerifiedRuntimeManifest): Boolean = RuntimeDiscoveryPolicy.shouldOffer(m.version, m.required, prefs(c).getString("dismissed", "").orEmpty())
     fun due(c: Context): Boolean {
-        val p = prefs(c); val delay = if (p.getInt("failures", 0) == 0) 21600000L else (60000L shl p.getInt("failures", 0).coerceAtMost(8)).coerceAtMost(21600000L)
-        return System.currentTimeMillis() - p.getLong("attempt", 0) >= delay
+        val p = prefs(c)
+        return RuntimeDiscoveryPolicy.due(p.getLong("attempt", 0), p.getInt("failures", 0), System.currentTimeMillis())
     }
     suspend fun check(c: Context): VerifiedRuntimeManifest? = mutex.withLock { withContext(Dispatchers.IO) {
         val p = prefs(c); p.edit().putLong("attempt", System.currentTimeMillis()).apply()

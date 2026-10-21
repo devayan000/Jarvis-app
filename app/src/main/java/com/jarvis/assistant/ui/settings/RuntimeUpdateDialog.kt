@@ -12,7 +12,9 @@ import kotlinx.coroutines.launch
 object RuntimeUpdateDialog {
     fun show(activity: AppCompatActivity, model: RuntimeUpdateViewModel) {
         val m = model.state.value.manifest ?: return
-        val view = RuntimeCenterViews.column(activity)
+        val view = RuntimeCenterViews.column(activity).apply {
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = RuntimeCenterViews.dp(activity, 24).toFloat() }
+        }
         view.addView(RuntimeCenterViews.text(activity, "JARVIS SYSTEM UPDATE", 11f, true))
         view.addView(RuntimeCenterViews.text(activity, m.title + " · " + m.version, 22f, true))
         view.addView(RuntimeCenterViews.text(activity, (if (m.updateType == "apk") "APK update" else "Runtime update") + (if (m.required) " · Security update" else " · Optional") + "
@@ -29,7 +31,7 @@ object RuntimeUpdateDialog {
             status.text = state.message; progress.isIndeterminate = state.busy && state.total == 0L
             progress.progress = if (state.total > 0) (state.downloaded * 1000 / state.total).toInt() else 0
             update.isEnabled = !state.busy && state.manifest != null && m.updateType == "runtime"
-            update.alpha = if (update.isEnabled) 1f else 0.5f; update.text = if (state.error) "Retry" else if (state.manifest == null) "Installed" else "Update Now"
+            update.alpha = if (update.isEnabled) 1f else 0.5f; update.text = if (m.updateType == "apk") "Native APK release required" else if (state.error) "Retry" else if (state.manifest == null) "Installed" else "Update Now"
             later.text = if (state.busy) "Cancel download" else "Later"
         } }
         dialog.setOnDismissListener { job.cancel(); model.dismiss() }
