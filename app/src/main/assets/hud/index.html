@@ -421,7 +421,16 @@ void main(){
     startListening: function(){ window.setOrbState('listening'); },
     startThinking: function(){ window.setOrbState('thinking'); },
     startSpeaking: function(){ window.setOrbState('speaking'); },
-    stopSpeaking: function(){ window.setOrbState('idle'); }
+    stopSpeaking: function(){ window.setOrbState('idle'); },
+    say: function(text){
+      if (!orbCaption) return;
+      var clean = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+      if (!clean) return;
+      orbCaption.textContent = clean.toUpperCase();
+      orbCaption.style.color = 'var(--accent)';
+      clearTimeout(window.__jarvisSayTimer);
+      window.__jarvisSayTimer = setTimeout(function(){ orbCaption.style.color = ''; }, 6000);
+    }
   };
   var pointerX = 0, pointerY = 0, dragging = false;
   reactorAssembly.addEventListener('pointerdown', function(event){ dragging = true; pointerX = event.clientX; pointerY = event.clientY; });
