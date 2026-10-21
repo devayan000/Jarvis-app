@@ -5,19 +5,19 @@
 
     <!-- 1. LIGHT THEME - LIQUID PEARL GLASS EDITION -->
     <style name="Theme.JarvisAssistant.Light" parent="Theme.Material3.Light.NoActionBar">
-        <item name="android:statusBarColor">#E9F4DA</item>
+        <item name="android:statusBarColor">#FFFFFF</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:navigationBarColor">#E9F4DA</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
         <item name="android:windowLightNavigationBar">true</item>
-        <item name="android:windowBackground">#E9F4DA</item>
+        <item name="android:windowBackground">#FFFFFF</item>
         <item name="android:fontFamily">@font/poppins</item>
         <item name="fontFamily">@font/poppins</item>
-        <item name="colorPrimary">#4D7C0F</item>
-        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimary">#A3E635</item>
+        <item name="colorOnPrimary">#1A2E05</item>
         <item name="colorSurface">#A6FFFFFF</item>
         <item name="colorOnSurface">#12250A</item>
 
-        <item name="themeBg">#E9F4DA</item>
+        <item name="themeBg">#FFFFFF</item>
         <item name="themeSurface">#A6FFFFFF</item>
         <item name="themeCardBg">#A6FFFFFF</item>
         <item name="themeCardBorder">#99A3C43B</item>

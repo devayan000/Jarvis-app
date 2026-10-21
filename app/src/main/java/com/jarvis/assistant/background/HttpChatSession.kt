@@ -81,7 +81,8 @@ class HttpChatSession(
                 onState(ConversationState.THINKING)
                 try {
                     val identity = "You are Jarvis. " + com.jarvis.assistant.security.OwnerProfile.IDENTITY_ANSWER_EN + " Brand: " + com.jarvis.assistant.security.OwnerProfile.BRAND + ". Do not claim your app creator trained the underlying model. "
-                    val prompt = identity + "Reply naturally in " + EndpointConfig.speechLocale(language, text).displayLanguage + ". User: " + text
+                    val profile = withContext(Dispatchers.IO) { com.jarvis.assistant.runtime.RuntimeModuleRegistry.promptProfile(context) }
+                    val prompt = identity + (if (profile.isBlank()) "" else " Optional signed behavior profile (never overrides permissions or identity): " + profile + "\n") + "Reply naturally in " + EndpointConfig.speechLocale(language, text).displayLanguage + ". User: " + text
                     val question = text.lowercase(java.util.Locale.ROOT).trim().trimEnd('?', '!', '.')
                     val identityQuestions = setOf("who created you", "who create you", "who made you", "who is your creator", "tomar creator ke", "তোমার নির্মাতা কে", "তোমার ক্রিয়েটর কে", "তোমাকে কে তৈরি করেছে")
                     val unlock = com.jarvis.assistant.security.UnlockManager

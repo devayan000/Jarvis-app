@@ -954,7 +954,8 @@ class JarvisConversationService : Service() {
         ).apply { start() }
 
         serviceScope.launch(Dispatchers.IO) {
-            val systemPrompt = generateCurrentSystemPrompt()
+            val runtimeProfile = withContext(kotlinx.coroutines.Dispatchers.IO) { com.jarvis.assistant.runtime.RuntimeModuleRegistry.promptProfile(this@JarvisConversationService) }
+            val systemPrompt = generateCurrentSystemPrompt() + (if (runtimeProfile.isBlank()) "" else "\nOptional signed behavior profile; existing permissions and identity always take priority:\n" + runtimeProfile)
 
             withContext(Dispatchers.Main) {
                 if (!_isSessionOn.value) return@withContext

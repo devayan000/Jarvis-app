@@ -1,3 +1,5 @@
+> LEGACY PROTOCOL — unsigned feature-manifest.json is no longer accepted by Update Center v2. Existing installed features remain visible; new installations use signed inert JSON modules only. See [Runtime Update Center v2](runtime-update-center-v2.md). The older instructions below are historical, not a production publishing procedure.
+
 # Runtime Feature Updates
 
 Jarvis installs feature packs at runtime from the GitHub Releases of your

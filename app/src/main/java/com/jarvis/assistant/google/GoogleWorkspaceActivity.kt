@@ -34,6 +34,9 @@ class GoogleWorkspaceActivity : AppCompatActivity() {
     private lateinit var disconnectButton: MaterialButton
     private lateinit var testResult: TextView
     private val testButtons = ArrayList<MaterialButton>()
+    private lateinit var autoReplySwitch: androidx.appcompat.widget.SwitchCompat
+    private lateinit var autoReplyStatus: TextView
+    private var suppressAutoReplyToggle = false
 
     private val consentLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         GoogleWorkspaceManager.handleConsentResult(this, result.data, { token ->
@@ -199,6 +202,54 @@ class GoogleWorkspaceActivity : AppCompatActivity() {
         }
         column.addView(testResult)
 
+        // ---- Gmail Auto Reply (24/7) ----
+        column.addView(TextView(this).apply {
+            text = "GMAIL AUTO REPLY - 24/7"
+            textSize = 12f
+            setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD))
+            setTextColor(textMuted)
+            letterSpacing = 0.12f
+            setPadding(0, px(24), 0, px(10))
+        })
+        val autoReplyCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = ContextCompat.getDrawable(context, R.drawable.bg_jarvis_action_card)
+            setPadding(px(20), px(14), px(20), px(16))
+        }
+        val autoReplyRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        autoReplyRow.addView(TextView(this).apply {
+            text = "Let Jarvis read my inbox and reply"
+            textSize = 14.5f
+            setTextColor(textPrimary)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        autoReplySwitch = androidx.appcompat.widget.SwitchCompat(this)
+        autoReplyRow.addView(autoReplySwitch)
+        autoReplyCard.addView(autoReplyRow)
+        autoReplyStatus = TextView(this).apply {
+            textSize = 12.5f
+            setTextColor(textMuted)
+            setPadding(0, px(8), 0, 0)
+        }
+        autoReplyCard.addView(autoReplyStatus)
+        column.addView(autoReplyCard)
+        autoReplySwitch.setOnCheckedChangeListener { _, checked ->
+            if (suppressAutoReplyToggle) return@setOnCheckedChangeListener
+            if (checked && !GoogleWorkspaceManager.preferences(this).connected) {
+                suppressAutoReplyToggle = true
+                autoReplySwitch.isChecked = false
+                suppressAutoReplyToggle = false
+                Toast.makeText(this, "Connect Google Workspace first.", Toast.LENGTH_SHORT).show()
+                return@setOnCheckedChangeListener
+            }
+            GmailAutoReplyPrefs(this).enabled = checked
+            if (checked) GmailAutoReplyService.start(this) else GmailAutoReplyService.stop(this)
+            refreshAutoReplyUi()
+        }
+
         // Disconnect — ghost pill
         disconnectButton = MaterialButton(this).apply {
             text = "Disconnect"
@@ -234,6 +285,7 @@ class GoogleWorkspaceActivity : AppCompatActivity() {
             connectButton.text = "Connect Google Workspace"
             disconnectButton.isEnabled = false
         }
+        refreshAutoReplyUi()
     }
 
     private fun connect() {
@@ -267,6 +319,19 @@ class GoogleWorkspaceActivity : AppCompatActivity() {
             refreshUi()
             testResult.text = message
             Toast.makeText(this, "Google Workspace disconnected", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun refreshAutoReplyUi() {
+        val arPrefs = GmailAutoReplyPrefs(this)
+        suppressAutoReplyToggle = true
+        autoReplySwitch.isChecked = arPrefs.enabled
+        suppressAutoReplyToggle = false
+        val lastRun = if (arPrefs.lastCheckMs > 0) SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(arPrefs.lastCheckMs)) else "never"
+        autoReplyStatus.text = if (arPrefs.enabled) {
+            "Running - checks every 5 minutes. Last check: " + lastRun + ". Replies sent: " + arPrefs.repliedCount
+        } else {
+            "Off. When on, Jarvis checks the inbox every 5 minutes and replies to real people - newsletters and robots are skipped."
         }
     }
 

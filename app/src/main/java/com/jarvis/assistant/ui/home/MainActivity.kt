@@ -213,6 +213,7 @@ class MainActivity : AppCompatActivity() {
         }
         trans.commitNow()
 
+        com.jarvis.assistant.runtime.RuntimeUpdateDiscovery.schedule(this)
         setupNavigationDock()
         selectTab(currentTab)
         observeViewModel()

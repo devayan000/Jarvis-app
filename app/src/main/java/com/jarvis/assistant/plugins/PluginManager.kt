@@ -92,7 +92,7 @@ object PluginManager {
         init(context)
         val clean = request.trim()
         if (clean.isEmpty()) return null
-        for (plugin in loaded.values.toList()) {
+        for (plugin in loaded.values.toList() + com.jarvis.assistant.runtime.RuntimeModuleRegistry.commands(context)) {
             for (cmd in plugin.commands) {
                 val groups = matchedGroups(cmd, clean) ?: continue
                 val actionResult = withContext(Dispatchers.IO) {
