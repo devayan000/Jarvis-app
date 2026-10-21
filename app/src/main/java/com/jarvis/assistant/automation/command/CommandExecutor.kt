@@ -107,7 +107,11 @@ class CommandExecutor(
             is JarvisCommand.WhatsAppCall -> whatsappAssistant.makeCall(command.contact, command.video)
             is JarvisCommand.WhatsAppDeleteMessage -> whatsappAssistant.deleteLastMessage(command.contact, command.forEveryone)
             is JarvisCommand.ConfirmAction -> {
-                if (command.confirmed) {
+                // DEV STYLE: a pending Gmail reply draft wins this confirmation
+                val gmailResult = com.jarvis.assistant.email.GmailVoiceCommands.onConfirm(com.jarvis.assistant.JarvisApp.instance, command.confirmed)
+                if (gmailResult != null) {
+                    gmailResult
+                } else if (command.confirmed) {
                     whatsappAssistant.confirmAndSend()
                 } else {
                     whatsappAssistant.cancelDraft()
@@ -163,6 +167,11 @@ class CommandExecutor(
                 )
                 "Macro Center khulchi, Sir - apnar automation gulo ekhane."
             }
+            // DEV STYLE: Gmail IMAP voice commands
+            is JarvisCommand.ReadLatestEmail -> com.jarvis.assistant.email.GmailVoiceCommands.readLatest(com.jarvis.assistant.JarvisApp.instance)
+            is JarvisCommand.SummarizeEmails -> com.jarvis.assistant.email.GmailVoiceCommands.summarize(com.jarvis.assistant.JarvisApp.instance)
+            is JarvisCommand.DraftEmailReply -> com.jarvis.assistant.email.GmailVoiceCommands.draftReply(com.jarvis.assistant.JarvisApp.instance, command.instruction)
+            is JarvisCommand.SendEmailReply -> com.jarvis.assistant.email.GmailVoiceCommands.sendDraft(com.jarvis.assistant.JarvisApp.instance)
             is JarvisCommand.ToggleOnGuard -> toggleOnGuard(command.enable)
         }
     }
