@@ -26,6 +26,17 @@
 -keep class com.jarvis.assistant.security.DeveloperInfo { *; }
 -keep class com.jarvis.assistant.security.AppIdentityVerifier { *; }
 
+# Keep JavaMail (Gmail IMAP/SMTP) - reflection-heavy, breaks under renaming
+-keep class javax.mail.** { *; }
+-keep class javax.activation.** { *; }
+-keep class com.sun.mail.** { *; }
+-keep class com.sun.activation.** { *; }
+-keep class com.jarvis.assistant.email.** { *; }
+-dontwarn javax.mail.**
+-dontwarn javax.activation.**
+-dontwarn com.sun.mail.**
+-dontwarn com.sun.activation.**
+
 # Obfuscate everything else aggressively
 -optimizationpasses 5
 -allowaccessmodification
