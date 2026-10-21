@@ -1,7 +1,7 @@
 package com.jarvis.assistant.email
 
 import android.graphics.Color
-import android.graphics.drawable.ColorStateList
+import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.InputType
