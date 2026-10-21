@@ -159,6 +159,7 @@ class SettingsFragment : Fragment() {
         binding.tvOrbStyleSubtitle.text = "Now: " + when (preferences.orbStyle) {
             "voice-orb" -> "Voice Orb"
             "face-flow" -> "Face Flow 3D"
+            "hud-hologram" -> "HUD Hologram"
             else -> "Speaking Orb"
         }
     }
@@ -289,7 +290,8 @@ class SettingsFragment : Fragment() {
             "Share to Jarvis", "Notification Briefing", "Camera Scanner", "Battery Intelligence",
             "Media Library", "Screen Context", "Project Planner", "Prompt Lab", "Personality",
             "Photo Memory", "Browser Agent", "Decision DNA", "Debate Chamber", "Time Machine",
-            "Failure Autopsy", "Google Workspace", "Overlay Avatar"
+            "Failure Autopsy", "Google Workspace", "Overlay Avatar",
+            "Gmail Auto Reply (IMAP)"
         )
         val scroll = android.widget.ScrollView(ctx)
         val list = android.widget.LinearLayout(ctx).apply {
@@ -350,6 +352,7 @@ class SettingsFragment : Fragment() {
             22 -> startActivity(Intent(requireContext(), FailureAutopsyActivity::class.java))
             23 -> startActivity(Intent(requireContext(), com.jarvis.assistant.google.GoogleWorkspaceActivity::class.java))
             24 -> startActivity(Intent(requireContext(), OverlayAvatarActivity::class.java))
+            25 -> startActivity(Intent(requireContext(), com.jarvis.assistant.email.GmailSettingsActivity::class.java))
         }
     }
 
