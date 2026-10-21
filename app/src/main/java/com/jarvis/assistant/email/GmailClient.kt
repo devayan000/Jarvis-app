@@ -73,7 +73,7 @@ object GmailClient {
             val inbox = store.getFolder("INBOX")
             inbox.open(Folder.READ_ONLY)
             val total = inbox.messageCount
-            val unread = inbox.search(FlagTerm(Flags().set(Flags.Flag.SEEN, true), false)).size
+            val unread = inbox.search(FlagTerm(Flags(Flags.Flag.SEEN), false)).size
             inbox.close(false)
             val transport = smtpSession(email, password).getTransport("smtps")
             try {
@@ -124,7 +124,7 @@ object GmailClient {
             store.connect(IMAP_HOST, email, password)
             val inbox = store.getFolder("INBOX")
             inbox.open(Folder.READ_WRITE)
-            val unread = inbox.search(FlagTerm(Flags().set(Flags.Flag.SEEN, true), false))
+            val unread = inbox.search(FlagTerm(Flags(Flags.Flag.SEEN), false))
             unread.sortBy { it.messageNumber }
             unread.take(limit).map { message -> toGmailMessage(message, includeBody = true) to message }
         } finally {
