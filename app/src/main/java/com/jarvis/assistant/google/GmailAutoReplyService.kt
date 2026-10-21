@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import androidx.core.content.ContextCompat
+import com.jarvis.assistant.R
 import java.util.concurrent.Executors
 
 /**
@@ -93,7 +94,7 @@ class GmailAutoReplyService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         return Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_notify_email)
+            .setSmallIcon(com.jarvis.assistant.R.drawable.ic_mic_jarvis)
             .setContentTitle("Jarvis - Gmail Auto Reply")
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))
