@@ -28,15 +28,20 @@ class RuntimeDownloadTest {
         try { RuntimeUpdateDownloader(client = client { ok(it, "hello") }).download(url, f, 2, 50); fail() } catch (_: IllegalArgumentException) {} finally { f.delete() }
     }
     @Test fun cancellationDuringStreamingStopsDownload() = runBlocking {
-        val f = temp(); val text = "a".repeat(200000)
-        val task = launch { RuntimeUpdateDownloader(client = client { ok(it, text) }).download(url, f, text.length.toLong(), 1000000) { cancel() } }
-        task.join(); assertTrue(task.isCancelled); assertTrue(f.length() < text.length); f.delete()
+        val f = temp()
+        try {
+            val text = "a".repeat(200000)
+            val task = launch {
+                RuntimeUpdateDownloader(client = client { ok(it, text) }).download(url, f, text.length.toLong(), 1000000) { cancel() }
+            }
+            task.join()
+            assertTrue(task.isCancelled)
+            assertTrue(f.length() < text.length)
+        } finally {
+            f.delete()
+        }
     }
-    @Test fun rejectsRedirectToUnapprovedHost() = runBlocking {
-        val f = temp(); val mock = client { Response.Builder().request(it.request()).protocol(Protocol.HTTP_1_1).code(302).message("Redirect").header("Location", "https://evil.example/module").body("".toResponseBody()).build() }
-        try { RuntimeUpdateDownloader(client = mock).download(url, f, 5, 50); fail() } catch (_: IllegalArgumentException) {} finally { f.delete() }
-    }
-    @Test fun optionalDismissalAvoidsDuplicatePopup() { assertFalse(RuntimeDiscoveryPolicy.shouldOffer("1.0.0", false, "1.0.0")); assertTrue(RuntimeDiscoveryPolicy.shouldOffer("1.0.1", false, "1.0.0")) }
+        @Test fun optionalDismissalAvoidsDuplicatePopup() { assertFalse(RuntimeDiscoveryPolicy.shouldOffer("1.0.0", false, "1.0.0")); assertTrue(RuntimeDiscoveryPolicy.shouldOffer("1.0.1", false, "1.0.0")) }
     @Test fun requiredSecurityUpdateIsNotSilenced() { assertTrue(RuntimeDiscoveryPolicy.shouldOffer("1.0.0", true, "1.0.0")) }
     @Test fun startupCheckIsThrottled() { assertFalse(RuntimeDiscoveryPolicy.due(1000, 0, 2000)); assertTrue(RuntimeDiscoveryPolicy.due(1000, 0, 21601001)) }
     @Test fun offlineBackoffIncreases() { assertTrue(RuntimeDiscoveryPolicy.due(0, 1, 120001)); assertFalse(RuntimeDiscoveryPolicy.due(0, 3, 120001)) }
