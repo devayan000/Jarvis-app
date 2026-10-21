@@ -27,8 +27,8 @@ android {
         applicationId = "com.jarvis.assistant"
         minSdk = 26
         targetSdk = 28
-        versionCode = 158
-        versionName = "3.4.2"
+        versionCode = 159
+        versionName = "3.5.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "DEVELOPER_NAME", buildConfigString(developerName.ifBlank { "Unverified developer" }))
@@ -149,6 +149,11 @@ dependencies {
 
     // Google Play services - AuthorizationClient (Identity) for Gmail/Calendar/Drive access
     implementation("com.google.android.gms:play-services-auth:21.3.0")
+
+    // Gmail IMAP/SMTP (App Password) + 24/7 auto-reply background scheduler
+    implementation("com.sun.mail:android-mail:1.6.7")
+    implementation("com.sun.mail:android-activation:1.6.7")
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
 
     testImplementation("junit:junit:4.13.2")
 }
