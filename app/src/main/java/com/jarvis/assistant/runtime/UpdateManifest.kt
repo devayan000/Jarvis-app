@@ -13,22 +13,41 @@ data class VerifiedRuntimeManifest internal constructor(
 object RuntimeProtocol {
     const val MAX_MODULE_BYTES = 1024L * 1024
     const val MAX_TOTAL_BYTES = 8L * 1024 * 1024
+    const val DQUOTE = '"'
+    const val BSLASH = '\\'
     val versionPattern = Regex("[0-9]{1,6}([.][0-9]{1,6}){0,3}")
     val idPattern = Regex("[a-z][a-z0-9-]{1,31}")
     fun requireKeys(o: JSONObject, keys: Set<String>) {
         require(o.keys().asSequence().toSet() == keys) { "Unknown or missing fields" }
     }
     fun string(o: JSONObject, key: String, max: Int): String {
-        val v = o.get(key); require(v is String && v.isNotBlank() && v.length <= max) { "Invalid " + key }; return v
+        val v = o.get(key)
+        require(v is String && v.isNotBlank() && v.length <= max) { "Invalid " + key }
+        return v
     }
     fun integer(o: JSONObject, key: String): Long {
-        val v = o.get(key); require(v is Int || v is Long) { "Integer required: " + key }; return (v as Number).toLong()
+        val v = o.get(key)
+        require(v is Int || v is Long) { "Integer required: " + key }
+        return (v as Number).toLong()
     }
     fun validateJsonDepth(text: String) {
-        var depth = 0; var quoted = false; var escaped = false
+        var depth = 0
+        var quoted = false
+        var escaped = false
         for (c in text) {
-            if (quoted) { if (escaped) escaped = false else if (c == '\\') escaped = true else if (c == '"') quoted = false }
-            else when (c) { '"' -> quoted = true; '{', '[' -> { depth++; require(depth <= 12) { "JSON nesting limit" } }; '}', ']' -> { depth--; require(depth >= 0) } }
+            if (quoted) {
+                if (escaped) escaped = false else if (c == BSLASH) escaped = true else if (c == DQUOTE) quoted = false
+            } else when (c) {
+                DQUOTE -> quoted = true
+                '{', '[' -> {
+                    depth++
+                    require(depth <= 12) { "JSON nesting limit" }
+                }
+                '}', ']' -> {
+                    depth--
+                    require(depth >= 0) { "Malformed JSON" }
+                }
+            }
         }
         require(!quoted && depth == 0) { "Malformed JSON" }
     }
@@ -38,7 +57,8 @@ object RuntimeProtocol {
         return when (v) {
             null, JSONObject.NULL -> "null"
             is JSONObject -> v.keys().asSequence().toList().sorted().joinToString(",", "{", "}") { k ->
-                require(Regex("[a-z_][a-z0-9_]*").matches(k)); quote(k) + ":" + canonical(v.get(k), depth + 1)
+                require(Regex("[a-z_][a-z0-9_]*").matches(k))
+                quote(k) + ":" + canonical(v.get(k), depth + 1)
             }
             is org.json.JSONArray -> (0 until v.length()).joinToString(",", "[", "]") { canonical(v.get(it), depth + 1) }
             is String -> quote(v)
@@ -46,10 +66,17 @@ object RuntimeProtocol {
             else -> error("Unsupported canonical JSON value")
         }
     }
-    private fun quote(s: String): String = buildString {
-        append('"'); for (c in s) when (c) {
-            '"' -> append("\""); '\' -> append("\\")
-            else -> if (c.code < 32) append("\u" + c.code.toString(16).padStart(4, '0')) else append(c)
-        }; append('"')
+    private fun quote(s: String): String {
+        val out = StringBuilder(s.length + 2)
+        out.append(DQUOTE)
+        for (c in s) {
+            when (c) {
+                DQUOTE -> out.append(BSLASH).append(DQUOTE)
+                BSLASH -> out.append(BSLASH).append(BSLASH)
+                else -> if (c.code < 32) out.append(BSLASH).append('u').append(c.code.toString(16).padStart(4, '0')) else out.append(c)
+            }
+        }
+        out.append(DQUOTE)
+        return out.toString()
     }
 }
