@@ -13,8 +13,8 @@ data class VerifiedRuntimeManifest internal constructor(
 object RuntimeProtocol {
     const val MAX_MODULE_BYTES = 1024L * 1024
     const val MAX_TOTAL_BYTES = 8L * 1024 * 1024
-    const val DQUOTE = '"'
-    const val BSLASH = '\\'
+    const val DQUOTE = '\u0022'
+    const val BSLASH = '\u005C'
     val versionPattern = Regex("[0-9]{1,6}([.][0-9]{1,6}){0,3}")
     val idPattern = Regex("[a-z][a-z0-9-]{1,31}")
     fun requireKeys(o: JSONObject, keys: Set<String>) {
