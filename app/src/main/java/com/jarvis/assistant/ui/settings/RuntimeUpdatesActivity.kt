@@ -11,6 +11,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.jarvis.assistant.runtime.FeatureRegistry
+import com.jarvis.assistant.runtime.FeatureViewerActivity
 import com.jarvis.assistant.runtime.RuntimeModuleRegistry
 import com.jarvis.assistant.runtime.RuntimeUpdateViewModel
 import kotlinx.coroutines.flow.collect
