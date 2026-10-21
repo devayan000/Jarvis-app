@@ -65,20 +65,20 @@ object CommandParser {
         val prefix = "^(?:please\\s+|can you\\s+|could you\\s+|just\\s+)?"
 
         // DEV STYLE: Gmail IMAP voice commands (English, Banglish, Hindi)
-        if (Regex("$prefix(?:read|check)\s+(?:my\s+)?(?:latest\s+|new\s+|last\s+)?(?:e-?mails?|inbox)$").matches(clean) ||
-            Regex("^(?:amar\s+)?(?:e-?mails?|mail|inbox)\s+(?:porho|porun|padho|dekho|dekhan|shuno|check\s+koro|dekhe\s+bolo)$").matches(clean)) {
+        if (Regex("$prefix(?:read|check)\\s+(?:my\\s+)?(?:latest\\s+|new\\s+|last\\s+)?(?:e-?mails?|inbox)$").matches(clean) ||
+            Regex("^(?:amar\\s+)?(?:e-?mails?|mail|inbox)\\s+(?:porho|porun|padho|dekho|dekhan|shuno|check\\s+koro|dekhe\\s+bolo)$").matches(clean)) {
             return ParsedCommandResult(JarvisCommand.ReadLatestEmail, 0.97f, "GMAIL_READ")
         }
-        if (Regex("$prefix(?:summarize|summarise)\s+(?:my\s+)?(?:e-?mails?|inbox|mails?)$").matches(clean) ||
-            Regex("^(?:amar\s+)?(?:e-?mails?|inbox)\s+(?:summary|sankshep)\s*(?:dao|batao|koro)?$").matches(clean)) {
+        if (Regex("$prefix(?:summarize|summarise)\\s+(?:my\\s+)?(?:e-?mails?|inbox|mails?)$").matches(clean) ||
+            Regex("^(?:amar\\s+)?(?:e-?mails?|inbox)\\s+(?:summary|sankshep)\\s*(?:dao|batao|koro)?$").matches(clean)) {
             return ParsedCommandResult(JarvisCommand.SummarizeEmails, 0.97f, "GMAIL_SUMMARY")
         }
-        if (Regex("$prefix(?:draft|write|compose)\s+(?:a\s+)?reply(?:\s+to\s+(?:my\s+)?latest\s+e-?mail)?$").matches(clean) ||
-            Regex("^(?:latest\s+)?(?:e-?mail\s+er\s+)?(?:reply|uttor)\s+(?:draft|likho|likhe\s+dao|koro)$").matches(clean)) {
+        if (Regex("$prefix(?:draft|write|compose)\\s+(?:a\\s+)?reply(?:\\s+to\\s+(?:my\\s+)?latest\\s+e-?mail)?$").matches(clean) ||
+            Regex("^(?:latest\\s+)?(?:e-?mail\\s+er\\s+)?(?:reply|uttor)\\s+(?:draft|likho|likhe\\s+dao|koro)$").matches(clean)) {
             return ParsedCommandResult(JarvisCommand.DraftEmailReply(""), 0.96f, "GMAIL_DRAFT")
         }
-        if (Regex("$prefixsend\s+(?:the\s+)?(?:e-?mail\s+)?reply$").matches(clean) ||
-            Regex("^(?:reply|uttor|e-?mail)\s+(?:pathao|pathiye\s+dao|send\s+koro)$").matches(clean)) {
+        if (Regex("$prefix(?:send)\\s+(?:the\\s+)?(?:e-?mail\\s+)?reply$").matches(clean) ||
+            Regex("^(?:reply|uttor|e-?mail)\\s+(?:pathao|pathiye\\s+dao|send\\s+koro)$").matches(clean)) {
             return ParsedCommandResult(JarvisCommand.SendEmailReply, 0.97f, "GMAIL_SEND")
         }
         // DEV STYLE: Macro Center - natural-language automations. The user asks,
