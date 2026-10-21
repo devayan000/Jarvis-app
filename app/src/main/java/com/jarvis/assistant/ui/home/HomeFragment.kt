@@ -154,6 +154,22 @@ class HomeFragment : Fragment() {
             setBackgroundColor(Color.TRANSPARENT)
             setLayerType(View.LAYER_TYPE_HARDWARE, null)
 
+            // DEV STYLE: HUD hologram bridge - its header buttons talk through window.JarvisBridge
+            addJavascriptInterface(object {
+                @android.webkit.JavascriptInterface
+                fun onMicClicked() { /* orb taps already come through the gesture detector */ }
+                @android.webkit.JavascriptInterface
+                fun onPowerClicked() { /* reserved */ }
+                @android.webkit.JavascriptInterface
+                fun onSettingsClicked() {
+                    post { com.jarvis.assistant.JarvisApp.instance.startActivity(android.content.Intent(com.jarvis.assistant.JarvisApp.instance, com.jarvis.assistant.ui.settings.SettingsActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                }
+                @android.webkit.JavascriptInterface
+                fun onHistoryClicked() { /* reserved */ }
+                @android.webkit.JavascriptInterface
+                fun onScreenShareClicked() { /* reserved */ }
+            }, "JarvisBridge")
+
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
@@ -211,6 +227,13 @@ class HomeFragment : Fragment() {
     private fun syncOrbStyle() {
         val style = preferences.orbStyle
         if (loadedOrbStyle != null && loadedOrbStyle != style) {
+            // The HUD hologram lives on its own page - switching to or from it needs a reload.
+            if (style == "hud-hologram" || loadedOrbStyle == "hud-hologram") {
+                isPageLoaded = false
+                loadedOrbStyle = style
+                binding.orbWebView.loadUrl(orbUrl(style))
+                return
+            }
             binding.orbWebView.evaluateJavascript("window.JarvisVisual && window.JarvisVisual.set('" + style + "')", null)
         }
         loadedOrbStyle = style
@@ -237,6 +260,7 @@ class HomeFragment : Fragment() {
         }
     }
     private fun orbUrl(style: String): String {
+        if (style == "hud-hologram") return "file:///android_asset/hud/index.html"
         val theme = preferences.appTheme
         val accent = if (theme == "custom") preferences.customThemeColor else ""
         val url = StringBuilder("file:///android_asset/orbs/orb-host.html?embedded=1&theme=").append(theme)
